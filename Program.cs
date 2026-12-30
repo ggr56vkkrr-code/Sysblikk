@@ -13,10 +13,12 @@ static class Program
     public static void Main(string[] args)
     {
         Demo = args.Contains("--demo");
+        if (!Demo && Settings.Load().AutoUpdate && Updater.InstallPending()) return;
         // --no-elevate settes på den nye prosessen, slik at den aldri kan starte seg selv om igjen i ring.
         if (OperatingSystem.IsWindows() && !Demo && !args.Contains(NoElevate)
             && Settings.Load().AutoAdmin && NeedsAdmin() && Elevate()) return;
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        Updater.InstallOnExit(MainWindow.RestartAfterUpdate);
     }
 
     const string NoElevate = "--no-elevate";

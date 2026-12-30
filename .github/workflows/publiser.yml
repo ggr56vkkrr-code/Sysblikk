@@ -24,6 +24,15 @@ jobs:
           path: dist/*-Setup.exe
           if-no-files-found: error
           retention-days: 7
+      # En eldre utgave som ser etter oppdateringer hos en lokal tjener, for å prøve automatisk oppdatering.
+      - run: installer/bygg.sh -p:Version=0.0.1 -p:UpdateFeed=http://localhost:8765/latest.json
+        env: { DIST: dist-gammel }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gammel
+          path: dist-gammel/*-Setup.exe
+          if-no-files-found: error
+          retention-days: 7
 
   test:
     needs: bygg
@@ -32,6 +41,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: installer, path: dist }
+      - uses: actions/download-artifact@v8
+        with: { name: gammel, path: dist-gammel }
+      # Først, mens PawnIO ennå ikke finnes på maskinen.
+      - run: installer/test-oppdatering.ps1
+        shell: pwsh
       - run: installer/test.ps1
         shell: pwsh
 

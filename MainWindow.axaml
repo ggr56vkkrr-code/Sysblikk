@@ -116,9 +116,10 @@
         </p:FitBox>
       </Border>
       </p:Dashboard>
-      <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto">
         <TextBlock x:Name="Status" Classes="sub" VerticalAlignment="Center"/>
-        <Button x:Name="OpenSettings" Grid.Column="1" Classes="icon" Content="Tilpass"/>
+        <Button x:Name="UpdateButton" Grid.Column="1" Classes="icon" Content="Oppdater" Foreground="{DynamicResource Accent}" IsVisible="False"/>
+        <Button x:Name="OpenSettings" Grid.Column="2" Classes="icon" Content="Tilpass"/>
       </Grid>
     </Grid>
 
@@ -153,6 +154,9 @@
             <CheckBox x:Name="BarBox" Content="Skjul topplinja"/>
             <CheckBox x:Name="AdminBox" ToolTip.Tip="Gir prosessortemperatur med en gang. Windows ber om bekreftelse ved hver start. Krever PawnIO.">
               <TextBlock Text="Start som administrator (temperatur)" TextWrapping="Wrap"/></CheckBox>
+            <TextBlock Classes="section" Text="Oppdateringer"/>
+            <CheckBox x:Name="UpdateBox" Content="Oppdater automatisk" ToolTip.Tip="Henter nye versjoner fra GitHub og installerer dem når programmet lukkes."/>
+            <TextBlock x:Name="VersionText" Classes="sub"/>
             <Button x:Name="Reset" Content="Tilbakestill alt" Margin="0,16,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
           </StackPanel>
         </ScrollViewer>
