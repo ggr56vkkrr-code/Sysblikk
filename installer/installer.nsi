@@ -42,6 +42,7 @@ VIAddVersionKey "LegalCopyright" ""
 
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "veiviser.bmp"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_NODESC
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP}.exe"
@@ -110,7 +111,7 @@ Section "Snarvei på skrivebordet" SecDesktop
   CreateShortcut "$DESKTOP\${NAME}.lnk" "$INSTDIR\${APP}.exe"
 SectionEnd
 
-Section "PawnIO: viser prosessortemperatur (krever administrator)" SecPawnIO
+Section "PawnIO-driver (gir prosessortemperatur)" SecPawnIO
   DetailPrint "Installerer driveren PawnIO"
   InitPluginsDir
   File "/oname=$PLUGINSDIR\PawnIO_setup.exe" "${PAWNIO}"
