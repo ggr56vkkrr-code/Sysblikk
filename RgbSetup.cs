@@ -32,20 +32,10 @@ public static class RgbSetup
 
     public static string OpenRgbExe => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "OpenRGB", "OpenRGB.exe");
 
-    /// <summary>Oppgaven ligger i Oppgaveplanlegging i Windows. Registeret kan leses uten å være administrator.</summary>
-    public static bool Autostart
-    {
-        get
-        {
-            if (!OperatingSystem.IsWindows()) return false;
-            try
-            {
-                using var key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\" + TaskName);
-                return key is not null;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException) { return false; }
-        }
-    }
+    static bool? _autostart;
+
+    /// <summary>Oppgaven ligger i Oppgaveplanlegging i Windows. Svaret huskes til vi selv endrer den, for å slippe å spørre i ett sett.</summary>
+    public static bool Autostart => _autostart ??= Tool("schtasks.exe", "/Query", "/TN", TaskName) == 0;
 
     /// <summary>OpenRGB har sitt eget valg for å starte sammen med Windows. Da legger vi ikke til enda en.</summary>
     public static bool OwnAutostart =>
@@ -58,6 +48,7 @@ public static class RgbSetup
     public static async Task<Result> RemoveAutostart(CancellationToken stop)
     {
         await Task.Run(() => Tool("schtasks.exe", "/Delete", "/TN", TaskName, "/F"), stop);
+        _autostart = null;
         return Autostart ? await Elevate("av", stop) : Result.Ok;
     }
 
@@ -77,6 +68,7 @@ public static class RgbSetup
             return Enum.IsDefined((Result)p.ExitCode) ? (Result)p.ExitCode : Result.Install;
         }
         catch (Win32Exception) { return Result.Cancelled; }
+        finally { _autostart = null; }
     }
 
     /// <summary>Det som kjøres som administrator. Svaret er avslutningskoden.</summary>
@@ -98,7 +90,7 @@ public static class RgbSetup
                 if (!HasDriver()) { try { Setup(PawnIo, "-install", "-silent"); } catch (Exception e) when (IsDownload(e)) { } driver = HasDriver(); }
             }
             if (!OwnAutostart && !AddTask(sid)) return (int)Result.Autostart;
-            if (!IsRunning()) StartFromTask();
+            if (!IsRunning()) { _autostart = null; StartFromTask(); }
             return (int)(driver ? Result.Ok : Result.NoDriver);
         }
         catch (Exception e) when (IsDownload(e)) { return (int)Result.Download; }
@@ -108,12 +100,17 @@ public static class RgbSetup
     static bool IsDownload(Exception e) => e is HttpRequestException or InvalidDataException or OperationCanceledException;
 
     /// <summary>Leses fra registeret hver gang. Sensorbiblioteket husker det første svaret, og ser ikke en driver som nettopp er installert.</summary>
-    static bool HasDriver() => OperatingSystem.IsWindows() && new[] { RegistryView.Registry64, RegistryView.Registry32 }.Any(view =>
+    static bool HasDriver()
     {
-        using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
-        using var key = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO");
-        return key is not null;
-    });
+        if (!OperatingSystem.IsWindows()) return false;
+        foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+        {
+            using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+            using var key = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO");
+            if (key is not null) return true;
+        }
+        return false;
+    }
 
     static bool IsRunning()
     {

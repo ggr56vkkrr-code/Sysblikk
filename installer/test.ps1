@@ -62,7 +62,7 @@ function UtenAdmin($kommando) {
 }
 $r = UtenAdmin 'net session'
 Sjekk ($r -match 'kode [1-9]') 'prøven kjører uten administrator'
-$r = UtenAdmin 'reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\TaskCache\Tree\Sysblikk OpenRGB"'
+$r = UtenAdmin 'schtasks /Query /TN "Sysblikk OpenRGB"'
 Sjekk ($r -match 'kode 0') 'oppgaven er synlig uten administrator'
 $r = UtenAdmin 'schtasks /Change /TN "Sysblikk OpenRGB" /DISABLE'
 Sjekk ($r -match 'kode [1-9]') 'oppgaven kan ikke endres uten administrator'
