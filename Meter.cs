@@ -19,6 +19,6 @@ public class Meter : Control
     {
         double w = Bounds.Width, h = Bounds.Height;
         ctx.DrawRectangle(Track, null, new Rect(0, 0, w, h), h / 2, h / 2);
-        if (Value > 0) ctx.DrawRectangle(Fill, null, new Rect(0, 0, Math.Clamp(w * Value / 100, h, w), h), h / 2, h / 2);
+        if (Value > 0) ctx.DrawRectangle(Fill, null, new Rect(0, 0, Math.Clamp(w * Value / 100, Math.Min(h, w), w), h), h / 2, h / 2);
     }
 }
