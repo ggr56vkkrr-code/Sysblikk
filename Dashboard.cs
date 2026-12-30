@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 namespace Puls;
 
 /// <summary>Viser kortene i rutenettet og lar brukeren dra dem rundt eller strekke kantene.</summary>
@@ -126,6 +127,8 @@ public class Dashboard : Panel
         return null;
     }
 
+    public string? CardAt(Point p) => Hit(p)?.Id;
+
     static Cursor CursorFor(Edge e) => e switch
     {
         Edge.None => Default,
@@ -236,23 +239,41 @@ public class FitBox : Decorator
         return Math.Clamp(Math.Min(fit, TextScale * Math.Max(1, fit * Fill)), 0.1, 8);
     }
 
-    double ScaleFor(Size s) => Math.Min(WantedScale(s), MaxScale);
+    CardShape[] _compact = [];
+    /// <summary>Oppsett med bare det viktigste. Brukes når brukeren vil ha større tekst enn det vanlige oppsettet har plass til.</summary>
+    public CardShape[] Compact { get => _compact; set { _compact = value; InvalidateMeasure(); } }
+
+    double _cardScale = 1;
+    /// <summary>Brukerens egen tekststørrelse for dette kortet. Den påvirker ikke de andre kortene.</summary>
+    public double CardScale { get => _cardScale; set { if (_cardScale != value) { _cardScale = value; InvalidateMeasure(); } } }
+    /// <summary>Teksten kan ikke bli større uten at kortet blir større.</summary>
+    public bool IsFull { get; private set; }
+
+    (CardShape? Shape, double Scale) Pick(Size s)
+    {
+        var shape = Best(s);
+        double fit = shape?.Fit(s) ?? 1, target = Math.Min(WantedScale(s), MaxScale) * CardScale;
+        if (target > fit && _compact.MaxBy(x => x.Fit(s)) is { } small && small.Fit(s) > fit) (shape, fit) = (small, small.Fit(s));
+        IsFull = target >= fit;
+        return (shape, Math.Max(0.05, Math.Min(target, fit)));
+    }
 
     protected override Size MeasureOverride(Size s)
     {
-        if (Best(s) is { } best && best != _current)
+        var (shape, scale) = Pick(s);
+        if (shape is not null && shape != _current)
         {
-            _current = best;
-            best.Place();
+            _current = shape;
+            shape.Place();
         }
-        Child?.Measure(s / ScaleFor(s));
+        Child?.Measure(s / scale);
         return default; // kortet bestemmer størrelsen, ikke innholdet
     }
 
     protected override Size ArrangeOverride(Size s)
     {
         if (Child is not { } c) return s;
-        double k = Zoom = ScaleFor(s);
+        double k = Zoom = Pick(s).Scale;
         c.RenderTransformOrigin = RelativePoint.TopLeft;
         c.RenderTransform = new ScaleTransform(k, k);
         c.Arrange(new Rect(s / k));
@@ -286,8 +307,10 @@ public class GrowBox : Decorator
     {
         if (Child is not TextBlock c) return s;
         var d = c.DesiredSize;
+        // Har brukeren valgt mindre tekst, skal ikke tallet vokse og spise opp forskjellen.
+        double smaller = this.FindAncestorOfType<FitBox>() is { } f ? Math.Min(1, f.CardScale * f.TextScale) : 1;
         // I en høy rad får tallet litt luft over og under.
-        double high = s.Height / Math.Max(1, d.Height), k = Math.Clamp(Math.Min(s.Width / Needed(c), GrowInAutoRow ? high : high * 0.85), 1, Max);
+        double high = s.Height / Math.Max(1, d.Height), k = Math.Clamp(Math.Min(s.Width / Needed(c), GrowInAutoRow ? high : high * 0.85) * smaller, 1, Max);
         c.RenderTransformOrigin = RelativePoint.TopLeft;
         c.RenderTransform = new ScaleTransform(k, k);
         c.Arrange(new Rect(new Point(AlignRight ? s.Width - d.Width * k : 0, (s.Height - d.Height * k) / 2), d));

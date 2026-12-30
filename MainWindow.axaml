@@ -135,11 +135,12 @@
             <ComboBox x:Name="ThemeBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Tema"/>
             <TextBlock Classes="section" Text="Farge"/>
             <StackPanel x:Name="Swatches" Orientation="Horizontal" Spacing="6"/>
-            <TextBlock Classes="section" Text="Tekststørrelse"/>
+            <TextBlock Classes="section" Text="Tekststørrelse i alle bokser"/>
             <Slider x:Name="ScaleSlider" Minimum="0.8" Maximum="1.4" TickFrequency="0.1" IsSnapToTickEnabled="True" AutomationProperties.Name="Tekststørrelse"/>
             <TextBlock Classes="section" Text="Runde hjørner"/>
             <Slider x:Name="RadiusSlider" Minimum="0" Maximum="28" TickFrequency="2" IsSnapToTickEnabled="True" AutomationProperties.Name="Runde hjørner"/>
-            <TextBlock Classes="section" Text="Kort"/>
+            <TextBlock Classes="section" Text="Bokser og tekststørrelse"/>
+            <TextBlock Classes="sub" TextWrapping="Wrap" Margin="0,0,0,4" Text="Hver boks har sin egen størrelse. Du kan også holde Ctrl og rulle over boksen."/>
             <StackPanel x:Name="CardList"/>
             <TextBlock Classes="section" Text="Oppsett"/>
             <TextBlock Classes="sub" TextWrapping="Wrap" Text="Dra i et kort for å flytte det, og i kanten for å endre størrelse. Slipp på et annet kort for å bytte plass."/>

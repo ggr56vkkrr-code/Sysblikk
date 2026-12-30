@@ -8,7 +8,7 @@
     <AssemblyName>Sysblikk</AssemblyName>
     <Product>Sysblikk</Product>
     <AssemblyTitle>$(Product)</AssemblyTitle>
-    <Version>1.4.1</Version>
+    <Version>1.5.0</Version>
     <!-- Her ser programmet etter nye versjoner. -->
     <UpdateFeed>https://api.github.com/repos/ggr56vkkrr-code/Sysblikk/releases/latest</UpdateFeed>
     <ApplicationManifest>app.manifest</ApplicationManifest>

@@ -18,7 +18,19 @@ public partial class MainWindow
         CpuFit.Fill = GpuFit.Fill = _set.Graphs ? 0.85 : 0.88;
         CpuFit.Shapes = ChipShapes(CpuHead, CpuLoadBox, CpuTempBox, CpuDetails, CpuLine);
         GpuFit.Shapes = ChipShapes(GpuHead, GpuLoadBox, GpuTempBox, GpuDetails, GpuLine);
+        CpuFit.Compact = CompactChip(CpuHead, CpuLoadBox, CpuTempBox, CpuDetails, CpuLine);
+        GpuFit.Compact = CompactChip(GpuHead, GpuLoadBox, GpuTempBox, GpuDetails, GpuLine);
         if (!first) return;
+        RamFit.Compact = CompactBar(RamLabel, RamBox, RamBar, RamSub);
+        DiskFit.Compact = CompactBar(DiskLabel, DiskBox, DiskBar, DiskSub);
+        NetFit.Compact = [new(120, 90, () =>
+        {
+            Define((Grid)NetLabel.Parent!, "Auto,Auto,*,Auto,Auto", "*");
+            Hide(NetLabel);
+            At(DownLabel, 0, 0); At(DownBox, 1, 0, size: 20, autoRow: true);
+            At(UpLabel, 3, 0); At(UpBox, 4, 0, size: 20, autoRow: true);
+        })];
+        AppsFit.Compact = [new(100, 80, () => { _appsShape = AppsShape.Rows; PlaceApps(); })]; // lange navn kuttes
         RamFit.Shapes = BarShapes(RamLabel, RamBox, RamBar, RamSub);
         DiskFit.Shapes = BarShapes(DiskLabel, DiskBox, DiskBar, DiskSub);
         NetFit.Shapes = NetShapes();
@@ -30,10 +42,10 @@ public partial class MainWindow
         ];
     }
 
-    CardShape[] ChipShapes(Control head, GrowBox load, StackPanel temp, TextBlock details, Sparkline line)
+    CardShape[] ChipShapes(StackPanel head, GrowBox load, StackPanel temp, TextBlock details, Sparkline line)
     {
         var grid = (Grid)head.Parent!;
-        void Temp(HorizontalAlignment h) { foreach (var c in temp.Children) c.HorizontalAlignment = h; }
+        void Temp(HorizontalAlignment h) { foreach (var c in temp.Children) c.HorizontalAlignment = h; Unhide(head.Children[1]); }
         // Uten graf får tallene plassen den ville hatt.
         return _set.Graphs
             ?
@@ -86,6 +98,54 @@ public partial class MainWindow
                 }),
             ];
     }
+
+    /// <summary>Uten modellnavn og detaljlinje.</summary>
+    CardShape[] CompactChip(StackPanel head, GrowBox load, StackPanel temp, TextBlock details, Sparkline line)
+    {
+        var grid = (Grid)head.Parent!;
+        double graph = _set.Graphs ? 44 : 0;
+        string last = _set.Graphs ? ",*" : "";
+        void Temp(HorizontalAlignment h) { foreach (var c in temp.Children) c.HorizontalAlignment = h; }
+        void Common()
+        {
+            Hide(details);
+            At(head, 0, 0, cols: grid.ColumnDefinitions.Count);
+            Hide(head.Children[1]);
+        }
+        return
+        [
+            new(236, 84 + graph, () =>
+            {
+                Define(grid, _set.Graphs ? "Auto,Auto,*" : "Auto,*", "*,Auto");
+                Common();
+                At(load, 1, 0, size: 46);
+                At(temp, 1, 1); Temp(HorizontalAlignment.Right);
+                if (_set.Graphs) At(line, 2, 0, cols: 2);
+            }),
+            new(138, 132 + graph, () =>
+            {
+                Define(grid, "Auto,*,Auto" + last, "*");
+                if (_set.Graphs) grid.RowDefinitions[1].Height = GridLength.Auto;
+                Common();
+                At(load, 1, 0, size: 46);
+                At(temp, 2, 0, HorizontalAlignment.Left); Temp(HorizontalAlignment.Left);
+                if (_set.Graphs) At(line, 3, 0);
+            }),
+        ];
+    }
+
+    /// <summary>Uten linja under måleren.</summary>
+    static CardShape[] CompactBar(TextBlock label, GrowBox value, Meter bar, TextBlock sub) =>
+    [
+        new(80, 62, () =>
+        {
+            Define((Grid)label.Parent!, "Auto,*,Auto", "*");
+            Hide(sub);
+            At(label, 0, 0);
+            At(value, 1, 0, size: 26);
+            At(bar, 2, 0);
+        }),
+    ];
 
     static CardShape[] BarShapes(TextBlock label, GrowBox value, Meter bar, TextBlock sub)
     {
@@ -182,6 +242,15 @@ public partial class MainWindow
         if (g.Children.Count > 0) Grid.SetRow(g.Children[0], Grid.GetRow(g.Children[0]) + 1);
     }
 
+    // IsVisible er opptatt: den følger det sensorene har å vise og det brukeren har slått av.
+    static void Hide(Control c)
+    {
+        Grid.SetRow(c, 0); Grid.SetColumn(c, 0); Grid.SetRowSpan(c, 1);
+        (c.Margin, c.MaxHeight, c.Opacity, c.IsHitTestVisible) = (default, 0, 0, false);
+    }
+
+    static void Unhide(Control c) => (c.MaxHeight, c.Opacity, c.IsHitTestVisible) = (double.PositiveInfinity, 1, true);
+
     static void At(Control c, int row, int col, HorizontalAlignment h = HorizontalAlignment.Stretch,
         int rows = 1, int cols = 1, Thickness margin = default, double? size = null, bool autoRow = false)
     {
@@ -189,6 +258,7 @@ public partial class MainWindow
         c.HorizontalAlignment = h;
         c.VerticalAlignment = c is Sparkline ? VerticalAlignment.Stretch : VerticalAlignment.Center;
         c.Margin = margin;
+        Unhide(c);
         if (c is GrowBox g)
         {
             (g.AlignRight, g.GrowInAutoRow) = (h == HorizontalAlignment.Right, autoRow);

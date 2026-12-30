@@ -6,10 +6,14 @@ public class Settings
 {
     public static readonly string[] Cards = ["cpu", "gpu", "ram", "disk", "net", "apps"];
 
+    public const double MinCardScale = 0.5, MaxCardScale = 2.5;
+
     public string Theme { get; set; } = "system";
     public string Accent { get; set; } = "blue";
     public double Radius { get; set; } = 16;
     public double Scale { get; set; } = 1;
+    /// <summary>Egen tekststørrelse per kort, oppå <see cref="Scale"/>. Kort som mangler her, bruker 1.</summary>
+    public Dictionary<string, double> CardScale { get; set; } = [];
     public bool Topmost { get; set; }
     /// <summary>Be om administrator ved oppstart når PawnIO er installert, så prosessortemperaturen er der med en gang.</summary>
     public bool AutoAdmin { get; set; } = true;
@@ -54,6 +58,7 @@ public class Settings
         if (!Themes.Accents.ContainsKey(Accent ?? "")) Accent = "blue";
         Radius = Math.Clamp(Radius, 0, 28);
         Scale = Math.Clamp(Scale, 0.8, 1.4);
+        CardScale = (CardScale ?? []).Where(c => Cards.Contains(c.Key)).ToDictionary(c => c.Key, c => Math.Clamp(c.Value, MinCardScale, MaxCardScale));
         Width = Math.Clamp(Width, 240, 4000);
         Height = Math.Clamp(Height, 160, 3000);
         return this;
