@@ -10,8 +10,12 @@ $start = "$([Environment]::GetFolderPath('Programs'))\$app.lnk"
 $skrivebord = "$([Environment]::GetFolderPath('Desktop'))\$app.lnk"
 $nokkel = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Puls-hardwaremonitor'
 
+$pawnio = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO'
+Sjekk (-not (Test-Path $pawnio)) 'PawnIO finnes ikke fra før'
+
 $p = Start-Process $setup '/S' -Wait -PassThru
 Sjekk ($p.ExitCode -eq 0) 'installeren fullfører'
+Sjekk (-not (Test-Path $pawnio)) 'stille installering rører ikke PawnIO'
 Sjekk (Test-Path $exe) 'programmet er på plass'
 Sjekk ((Test-Path $start) -and (Test-Path $skrivebord)) 'snarveier i Start-menyen og på skrivebordet'
 $reg = Get-ItemProperty $nokkel
@@ -30,9 +34,18 @@ Sjekk (Test-Path "$env:APPDATA\Puls\settings.json") 'innstillingene lagres'
 $p = Start-Process $setup '/S' -Wait -PassThru
 Sjekk ($p.ExitCode -eq 0) 'oppdatering oppå gammel versjon'
 
+$p = Start-Process $setup '/S /PAWNIO' -Wait -PassThru
+Sjekk ($p.ExitCode -eq 0 -and (Test-Path $pawnio)) "PawnIO installeres: $((Get-ItemProperty $pawnio -ErrorAction Ignore).DisplayVersion)"
+Sjekk ([bool](Get-CimInstance Win32_SystemDriver -Filter "Name='PawnIO'")) 'driveren er registrert i Windows'
+$fil = Join-Path (Get-ItemProperty $pawnio).InstallLocation 'PawnIOLib.dll'
+$tid = (Get-Item $fil).LastWriteTimeUtc
+$p = Start-Process $setup '/S /PAWNIO' -Wait -PassThru
+Sjekk ($p.ExitCode -eq 0 -and (Get-Item $fil).LastWriteTimeUtc -eq $tid) 'PawnIO som finnes fra før, røres ikke'
+
 Set-Content "$mappe\egen-fil.txt" 'x'
 Start-Process "$mappe\Avinstaller.exe" '/S' -Wait
 for ($i = 0; $i -lt 20 -and (Test-Path $nokkel); $i++) { Start-Sleep 1 } # avinstalleren kjører videre fra en kopi
 Start-Sleep 1
 Sjekk (-not ((Test-Path $exe) -or (Test-Path $nokkel) -or (Test-Path $start) -or (Test-Path $skrivebord))) 'avinstalleringen fjerner alt'
 Sjekk ((Test-Path "$mappe\egen-fil.txt") -and (Test-Path "$env:APPDATA\Puls\settings.json")) 'egne filer og innstillinger blir igjen'
+Sjekk (Test-Path $pawnio) 'PawnIO blir igjen, andre programmer kan bruke den'

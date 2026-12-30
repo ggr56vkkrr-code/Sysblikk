@@ -50,6 +50,7 @@ public partial class MainWindow
         UptimeBox.IsCheckedChanged += (_, _) => Change(() => _set.Uptime = UptimeBox.IsChecked == true);
         Pin.IsCheckedChanged += (_, _) => Change(() => _set.Topmost = Pin.IsChecked == true);
         AdminBox.IsCheckedChanged += (_, _) => Change(() => _set.AutoAdmin = AdminBox.IsChecked == true);
+        UpdateBox.IsCheckedChanged += (_, _) => Change(() => _set.AutoUpdate = UpdateBox.IsChecked == true);
         Reset.Click += (_, _) => { _set = new Settings(); FillSettings(); Apply(); _set.Save(); };
         OpenSettings.Click += (_, _) => TogglePanel(!Panel.IsVisible);
         CloseSettings.Click += (_, _) => TogglePanel(false);
@@ -86,6 +87,7 @@ public partial class MainWindow
         LockBox.IsChecked = _set.Locked;
         BarBox.IsChecked = _set.HideBar;
         AdminBox.IsChecked = _set.AutoAdmin;
+        UpdateBox.IsChecked = _set.AutoUpdate;
         FillCardList();
         _loading = false;
     }
