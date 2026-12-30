@@ -28,7 +28,7 @@ static class Program
         catch (Exception) { return false; }
     }
 
-    /// <summary>Starter Puls på nytt som administrator. false hvis brukeren svarte nei i Windows-dialogen.</summary>
+    /// <summary>Starter programmet på nytt som administrator. false hvis brukeren svarte nei i Windows-dialogen.</summary>
     public static bool Elevate()
     {
         try

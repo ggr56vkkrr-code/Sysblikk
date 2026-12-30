@@ -1,5 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="Puls.MainWindow" xmlns:p="using:Puls" Title="Puls" Icon="/Assets/puls.ico"
+        x:Class="Puls.MainWindow" xmlns:p="using:Puls" Title="{x:Static p:App.DisplayName}" Icon="/Assets/puls.ico"
         Width="860" Height="540" MinWidth="240" MinHeight="160" WindowDecorations="BorderOnly" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource Plane}" Foreground="{DynamicResource Ink}" FontFamily="fonts:Inter#Inter">
   <Window.Styles>
@@ -126,7 +126,7 @@
             BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
       <Grid RowDefinitions="Auto,*">
         <Grid ColumnDefinitions="*,Auto" Margin="20,14,12,0">
-          <TextBlock Classes="label" Text="Tilpass Puls" VerticalAlignment="Center"/>
+          <TextBlock Classes="label" Text="Tilpass" VerticalAlignment="Center"/>
           <Button x:Name="CloseSettings" Grid.Column="1" Classes="icon" Content="Ferdig"/>
         </Grid>
         <ScrollViewer Grid.Row="1">

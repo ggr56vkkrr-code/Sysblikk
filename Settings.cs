@@ -29,6 +29,7 @@ public class Settings
     public int? X { get; set; }
     public int? Y { get; set; }
 
+    // Mappa heter fortsatt Puls, slik at lagrede innstillinger overlever at programmet bytter navn.
     public static string FilePath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Puls", "settings.json");
 
