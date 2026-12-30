@@ -16,7 +16,8 @@ public static class RgbOpenSettings
     /// <summary>Buses er kontaktene OpenRGB har til minne og hovedkort (SMBus). Corsair er letingen etter Corsair-utstyr som er på.</summary>
     public record Info(IReadOnlyList<string> Buses, IReadOnlyList<string> Corsair)
     {
-        public bool HasMemoryBus => Buses.Any(b => b.Contains("PawnIO"));
+        /// <summary>OpenRGB burde nådd minnet, men gjør det ikke. Svarer driveren at PC-en ikke støttes, hjelper det ikke å prøve igjen.</summary>
+        public bool MemoryFailed { get; init; }
     }
 
     // Det vi har slått av, så det kan slås på igjen.
@@ -26,7 +27,14 @@ public static class RgbOpenSettings
     public static bool CorsairIsOff => File.Exists(OffFile);
 
     /// <summary>null når OpenRGB ikke svarer eller er for gammelt.</summary>
-    public static Info? Read() => Use(s => new Info(Buses(s), Corsair(s)));
+    public static Info? Read() => Use(s =>
+    {
+        var buses = Buses(s);
+        return new Info(buses, Corsair(s))
+        {
+            MemoryFailed = !buses.Any(b => b.Contains("PawnIO")) && Log().Count(l => l.Contains("(unsupported)")) < 4, // Intel, AMD to ganger og Nuvoton
+        };
+    });
 
     /// <summary>
     /// Ber OpenRGB lete etter utstyr på nytt, og venter til det er ferdig. OpenRGB tåler ikke at det spørres igjen mens det leter:
@@ -54,6 +62,7 @@ public static class RgbOpenSettings
             while (r.ReadLine() is { } line)
             {
                 if (line.Contains("Start device detection")) { searches++; found.Clear(); }
+                else if (line.Contains("<p>")) continue; // en melding til brukeren, ikke hva som skjedde
                 else if (line.Contains("PawnIO") || line.Contains("SMBus") || line.Contains("DRAM") && line.Contains("Registering") || line.Contains("rescan events"))
                     found.Add(line[(line.LastIndexOf(']') + 1)..].Trim());
             }

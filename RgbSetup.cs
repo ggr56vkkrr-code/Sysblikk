@@ -126,7 +126,7 @@ public static class RgbSetup
         bool driver = HasDriver(), hadDriver = driver;
         if (!driver) { Setup(PawnIo, "-install", "-silent"); driver = HasDriver(); }
         if (driver && !DriverRuns()) Tool("sc.exe", "start", "PawnIO");
-        if (IsRunning() && (RgbCleanup.IsElevated("OpenRGB") == false || driver != hadDriver || RgbOpenSettings.Read() is { HasMemoryBus: false }))
+        if (IsRunning() && (RgbCleanup.IsElevated("OpenRGB") == false || driver != hadDriver || RgbOpenSettings.Read() is { MemoryFailed: true }))
         {
             Close("OpenRGB");
             if (!StartFromTask()) Process.Start(new ProcessStartInfo(OpenRgbExe, "--server --startminimized") { UseShellExecute = false })?.Dispose();

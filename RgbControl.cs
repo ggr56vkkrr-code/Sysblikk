@@ -252,7 +252,7 @@ public sealed class RgbControl(Action<RgbState> show)
         if (corsairTwice) fix.Add("la iCUE være alene om Corsair-utstyret, i stedet for at OpenRGB også leter etter det");
         if (ours && !pc.HasDriver) fix.Add("installere driveren PawnIO, som trengs for lys på minne");
         if (ours && pc.OpenRgbElevated == false) fix.Add("starte OpenRGB på nytt som administrator, så det når minnet");
-        else if (ours && pc.HasDriver && info is { HasMemoryBus: false } && !RestartTried) fix.Add("starte OpenRGB på nytt, fordi det ikke får kontakt med minnet");
+        else if (ours && pc.HasDriver && info is { MemoryFailed: true } && !RestartTried) fix.Add("starte OpenRGB på nytt, fordi det ikke får kontakt med minnet");
         if (fix.Count > 0)
             notes.Add(new($"Noe kan forstyrre lysene. Sysblikk kan ordne det:\n• {string.Join("\n• ", fix)}\nIngen programmer blir avinstallert, og det som slås av, kan slås på igjen.", true, RgbAction.CleanUp, "Rydd opp"));
 
