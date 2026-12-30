@@ -5,8 +5,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- AssemblyName er filnavnet (uten mellomrom), Product er navnet brukeren ser. Navnet står ellers bare i app.manifest og README.md. -->
-    <AssemblyName>Systemblikk</AssemblyName>
-    <Product>Systemblikk</Product>
+    <AssemblyName>Sysblikk</AssemblyName>
+    <Product>Sysblikk</Product>
     <AssemblyTitle>$(Product)</AssemblyTitle>
     <Version>1.3.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
