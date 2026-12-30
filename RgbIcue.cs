@@ -21,7 +21,7 @@ public sealed class RgbIcue : IDisposable
 
     public enum Link { MissingFile, CannotLoad, Waiting, Refused, Connected }
 
-    public record Device(string Name, byte[] Id, int Leds);
+    public record Device(string Name, byte[] Id, uint[] Leds);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate void StateChanged(IntPtr context, IntPtr data);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int ConnectFn(StateChanged changed, IntPtr context);
@@ -84,26 +84,37 @@ public sealed class RgbIcue : IDisposable
             var d = data.AsSpan(i * size, size);
             var model = d.Slice(260, 128);
             int end = model.IndexOf((byte)0);
-            found.Add(new(Encoding.UTF8.GetString(end < 0 ? model : model[..end]), d.Slice(4, 128).ToArray(), BitConverter.ToInt32(d[388..])));
+            found.Add(new(Encoding.UTF8.GetString(end < 0 ? model : model[..end]), d.Slice(4, 128).ToArray(), []));
         }
-        return found;
+        return found.Select(d => d with { Leds = Leds(d.Id) }).ToList();
     }
 
-    public bool Paint(Device device, byte r, byte g, byte b)
+    uint[] Leds(byte[] id)
     {
-        // CorsairLedPosition: id, 4 byte luft, cx, cy. CorsairLedColor: id, r, g, b, a.
+        // CorsairLedPosition: id, 4 byte luft, cx, cy
         const int max = 512, size = 24;
         var positions = new byte[max * size];
-        if (Fn<PositionsFn>("CorsairGetLedPositions")(device.Id, max, positions, out int count) != 0) return false;
-        count = Math.Min(count, max);
-        if (count == 0) return true;
-        var colors = new byte[count * 8];
-        for (int i = 0; i < count; i++)
-        {
-            positions.AsSpan(i * size, 4).CopyTo(colors.AsSpan(i * 8));
-            (colors[i * 8 + 4], colors[i * 8 + 5], colors[i * 8 + 6], colors[i * 8 + 7]) = (r, g, b, 255);
-        }
-        return Fn<ColorsFn>("CorsairSetLedColors")(device.Id, count, colors) == 0;
+        if (Fn<PositionsFn>("CorsairGetLedPositions")(id, max, positions, out int count) != 0) return [];
+        return Enumerable.Range(0, Math.Min(count, max)).Select(i => BitConverter.ToUInt32(positions, i * size)).ToArray();
+    }
+
+    /// <summary>De øverste 16 bitene i id-en til et lys er gruppen (CorsairLedGroup). DIY-kanalene er kontaktene på en viftekontroller.</summary>
+    public static int Group(uint led) => (int)(led >> 16);
+
+    public static string GroupName(int group) => group switch
+    {
+        0 => "Taster", 1 => "G-taster", 2 => "Kant", 3 => "Ekstra taster", 11 or 12 or 13 => $"Kanal {group - 10}", _ => $"Del {group + 1}",
+    };
+
+    /// <summary>Lys uten farge (null) får vise det iCUE selv har valgt.</summary>
+    public bool Paint(Device device, Func<uint, int?> colorOf)
+    {
+        // CorsairLedColor: id, r, g, b, a
+        var data = new List<byte>(device.Leds.Length * 8);
+        foreach (uint led in device.Leds)
+            if (colorOf(led) is { } c)
+                data.AddRange([.. BitConverter.GetBytes(led), (byte)(c >> 16), (byte)(c >> 8), (byte)c, 255]);
+        return data.Count == 0 || Fn<ColorsFn>("CorsairSetLedColors")(device.Id, data.Count / 8, data.ToArray()) == 0;
     }
 
     public void Dispose()

@@ -36,7 +36,7 @@
     </Style>
     <Style Selector="RadioButton.swatch:checked /template/ Border#ring"><Setter Property="BorderBrush" Value="{DynamicResource Ink}"/></Style>
     <Style Selector="RadioButton.swatch:focus-visible /template/ Border#ring"><Setter Property="BorderBrush" Value="{DynamicResource Ink2}"/></Style>
-    <Style Selector="Button.color"><Setter Property="Width" Value="42"/><Setter Property="Height" Value="28"/><Setter Property="Margin" Value="0,0,8,8"/>
+    <Style Selector="Button.color"><Setter Property="Width" Value="42"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="Height" Value="28"/><Setter Property="Margin" Value="0,0,8,8"/>
       <Setter Property="CornerRadius" Value="6"/><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="{DynamicResource Ink2}"/></Style>
     <Style Selector="Button.color:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{Binding $parent[Button].Background}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Ink}"/></Style>
@@ -177,20 +177,13 @@
         </Grid>
         <ScrollViewer Grid.Row="1">
           <StackPanel Margin="20,8,20,20">
-            <CheckBox x:Name="RgbBox" Content="Sett én farge på alle lys"/>
-            <WrapPanel x:Name="RgbSwatches" Margin="0,8,-8,4"/>
-            <TextBlock Classes="section" Text="Farge"/>
-            <ColorSlider x:Name="RgbHue" ColorModel="Hsva" ColorComponent="Component1" AutomationProperties.Name="Farge på lysene"/>
-            <TextBlock Classes="section" Text="Styrke i fargen"/>
-            <ColorSlider x:Name="RgbSaturation" ColorModel="Hsva" ColorComponent="Component2" AutomationProperties.Name="Styrke i fargen"/>
-            <TextBlock Classes="section" Text="Lysstyrke"/>
-            <ColorSlider x:Name="RgbBrightness" ColorModel="Hsva" ColorComponent="Component3" AutomationProperties.Name="Lysstyrke"/>
-            <Border x:Name="RgbPreview" Height="12" Margin="0,14,0,0" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Line}"/>
+            <CheckBox x:Name="RgbBox" Content="La Sysblikk styre lysene"/>
+            <Border x:Name="RgbCommon" Margin="0,8,0,0"/>
             <TextBlock Classes="section" Text="Funnet på denne PC-en"/>
             <TextBlock x:Name="RgbCount" TextWrapping="Wrap" FontSize="13" Text="Sjekker …"/>
             <TextBlock x:Name="RgbWorking" Classes="sub" TextWrapping="Wrap"/>
             <StackPanel x:Name="RgbNotes" Spacing="12" Margin="0,8,0,0"/>
-            <StackPanel x:Name="RgbDevices" Spacing="10" Margin="0,14,0,0"/>
+            <StackPanel x:Name="RgbDevices" Spacing="14" Margin="0,14,0,0"/>
             <TextBlock Classes="section" Text="Utstyr som kan ha lys"/>
             <TextBlock x:Name="RgbHardware" Classes="sub" TextWrapping="Wrap"/>
             <WrapPanel Margin="0,16,0,0">
