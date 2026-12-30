@@ -106,6 +106,8 @@ public sealed class RgbControl(Action<RgbState> show)
             if (!_skipCorsair || !IsCorsair(d)) { if (RgbOpen.IsSlow(d) == slow) _open.Paint(d, r, g, b); }
     }
 
+    const string EmptyZone = "En kontakt står med 0 lys. Er noe koblet til den, sett antallet i OpenRGB";
+
     bool _skipCorsair;
     static bool IsCorsair(OpenRGB.NET.Device d) => $"{d.Vendor} {d.Name}".Contains("Corsair", StringComparison.OrdinalIgnoreCase);
 
@@ -140,7 +142,7 @@ public sealed class RgbControl(Action<RgbState> show)
             // Den samme enheten står allerede i listen fra iCUE.
             if (viaIcue && corsair.Count > 0) continue;
             devices.Add(viaIcue ? new(d.Name, "OpenRGB", "hoppes over, styres av iCUE", false)
-                : RgbOpen.HasEmptyZone(d) ? new(d.Name, "OpenRGB", "har en kontakt der antall lys må settes i OpenRGB", RgbOpen.CanPaint(d))
+                : RgbOpen.HasEmptyZone(d) ? new(d.Name, "OpenRGB", RgbOpen.CanPaint(d) ? $"{d.Leds.Length} lys. {EmptyZone}" : EmptyZone, RgbOpen.CanPaint(d))
                 : !RgbOpen.CanPaint(d) ? new(d.Name, "OpenRGB", "kan ikke få fast farge", false)
                 : new(d.Name, "OpenRGB", d.Leds.Length > 0 ? $"{d.Leds.Length} lys" : ""));
         }
@@ -191,10 +193,14 @@ public sealed class RgbControl(Action<RgbState> show)
     public static string Report(RgbState s) => string.Join(Environment.NewLine,
     [
         $"{App.DisplayName} {Updater.Current}: RGB-sjekk",
-        "", $"Kan styres ({s.Devices.Count(d => d.Ok)}):", .. s.Devices.Select(d => $"- {d.Name} (via {d.Via}{(d.Note == "" ? "" : ", " + d.Note)})"),
+        "", $"Kan styres ({s.Devices.Count(d => d.Ok)}):", .. Lines(s.Devices.Where(d => d.Ok)),
+        "", $"Funnet, men får ikke farge ({s.Devices.Count(d => !d.Ok)}):", .. Lines(s.Devices.Where(d => !d.Ok)),
         "", "Å gjøre og vite:", .. s.Notes.Select(n => $"- {n.Text}"),
         "", "Funnet på PC-en:", .. s.Hardware.Select(h => $"- {h}"), "",
     ]);
+
+    static IEnumerable<string> Lines(IEnumerable<RgbDevice> devices) =>
+        devices.Select(d => $"- {d.Name} (via {d.Via}{(d.Note == "" ? "" : ", " + d.Note)})");
 
     /// <summary>--rgb-rapport: sjekk én gang og skriv til fil, uten vindu og uten å endre noen lys.</summary>
     public static void WriteReport(string file, bool getIcueFile)
@@ -209,7 +215,7 @@ public sealed class RgbControl(Action<RgbState> show)
     }
 
     public static readonly RgbState Demo = new(
-        [new("Demo-tastatur", "iCUE", "110 lys"), new("Demo-vifter", "iCUE", "32 lys"), new("Demo-hovedkort", "OpenRGB", "har en kontakt der antall lys må settes i OpenRGB"),
+        [new("Demo-tastatur", "iCUE", "110 lys"), new("Demo-vifter", "iCUE", "32 lys"), new("Demo-hovedkort", "OpenRGB", $"3 lys. {EmptyZone}"),
          new("Demo-minne", "OpenRGB", "10 lys")],
         [new("OpenRGB leter også etter Corsair-utstyr. Slå av Corsair under «Supported Devices» i innstillingene i OpenRGB, så er det bare iCUE som snakker med det.")],
         ["Hovedkort: Demo", "Skjermkort fra Demo", "USB-utstyr fra Corsair"]);
