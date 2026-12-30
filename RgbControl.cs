@@ -286,7 +286,7 @@ public sealed class RgbControl(Action<RgbState> show)
             notes.Add(new("Sysblikk har slått av lysstyring i andre programmer. Skal du bruke dem igjen, kan du slå den på.", false, RgbAction.UndoCleanUp, "Slå på igjen"));
 
         static string YesNo(bool? b) => b switch { true => "ja", false => "nei", _ => "vet ikke" };
-        string details = !server ? "" : $"OpenRGB som administrator: {YesNo(pc.OpenRgbElevated)}. PawnIO: {YesNo(pc.HasDriver)}{(pc.HasDriver && !RgbSetup.DriverRuns() ? ", men ikke startet" : "")}. Kontakt med minne og kort: "
+        string details = pc.OpenRgbExe is null && !server ? "" : $"OpenRGB kjører: {YesNo(pc.OpenRgbRunning)}. Starter med Windows: {(pc.OpenRgbAutostart ? "ja" : pc.OpenRgbOwnAutostart ? "ja, gjennom OpenRGB" : "nei")}. OpenRGB som administrator: {YesNo(pc.OpenRgbElevated)}. PawnIO: {YesNo(pc.HasDriver)}{(pc.HasDriver && !RgbSetup.DriverRuns() ? ", men ikke startet" : "")}. Kontakt med minne og kort: "
             + (info is null ? "vet ikke" : info.Buses.Count == 0 ? "ingen" : string.Join(", ", info.Buses)) + "."
             + string.Concat(RgbOpenSettings.Log().Select(l => $"{Environment.NewLine}- {l}"));
         return new(devices, notes, pc.Hardware, pc.OpenRgbExe is null || (pc.OpenRgbOwnAutostart && !pc.OpenRgbAutostart) ? null : pc.OpenRgbAutostart, details);
