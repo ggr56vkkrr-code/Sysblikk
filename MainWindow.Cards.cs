@@ -15,12 +15,12 @@ public partial class MainWindow
         if (_shapedWithGraphs == _set.Graphs) return; // grafene er det eneste valget som endrer hva kortene trenger av plass
         bool first = _shapedWithGraphs is null;
         _shapedWithGraphs = _set.Graphs;
-        CpuFit.Fill = GpuFit.Fill = _set.Graphs ? 0.75 : 0.88;
-        CpuFit.Shapes = ChipShapes(CpuHead, CpuLoad, CpuTempBox, CpuDetails, CpuLine);
-        GpuFit.Shapes = ChipShapes(GpuHead, GpuLoad, GpuTempBox, GpuDetails, GpuLine);
+        CpuFit.Fill = GpuFit.Fill = _set.Graphs ? 0.85 : 0.88;
+        CpuFit.Shapes = ChipShapes(CpuHead, CpuLoadBox, CpuTempBox, CpuDetails, CpuLine);
+        GpuFit.Shapes = ChipShapes(GpuHead, GpuLoadBox, GpuTempBox, GpuDetails, GpuLine);
         if (!first) return;
-        RamFit.Shapes = BarShapes(RamLabel, Ram, RamBar, RamSub);
-        DiskFit.Shapes = BarShapes(DiskLabel, Disk, DiskBar, DiskSub);
+        RamFit.Shapes = BarShapes(RamLabel, RamBox, RamBar, RamSub);
+        DiskFit.Shapes = BarShapes(DiskLabel, DiskBox, DiskBar, DiskSub);
         NetFit.Shapes = NetShapes();
         AppsFit.Shapes =
         [
@@ -30,7 +30,7 @@ public partial class MainWindow
         ];
     }
 
-    CardShape[] ChipShapes(Control head, TextBlock load, StackPanel temp, TextBlock details, Sparkline line)
+    CardShape[] ChipShapes(Control head, GrowBox load, StackPanel temp, TextBlock details, Sparkline line)
     {
         var grid = (Grid)head.Parent!;
         void Temp(HorizontalAlignment h) { foreach (var c in temp.Children) c.HorizontalAlignment = h; }
@@ -56,11 +56,11 @@ public partial class MainWindow
                     At(details, 3, 0, margin: new(0, 0, 0, 8));
                     At(line, 4, 0);
                 }),
-                new(480, 140, () =>
+                new(440, 140, () =>
                 {
                     Define(grid, "Auto,*,Auto", "230,24,*");
                     At(head, 0, 0);
-                    At(load, 1, 0, size: 46);
+                    At(load, 1, 0, size: 46, margin: new(0, 0, 95, 0)); // plass til temperaturen
                     At(temp, 1, 0, HorizontalAlignment.Right); Temp(HorizontalAlignment.Right);
                     At(details, 2, 0);
                     At(line, 0, 2, rows: 3);
@@ -87,7 +87,7 @@ public partial class MainWindow
             ];
     }
 
-    static CardShape[] BarShapes(TextBlock label, TextBlock value, Meter bar, TextBlock sub)
+    static CardShape[] BarShapes(TextBlock label, GrowBox value, Meter bar, TextBlock sub)
     {
         var grid = (Grid)label.Parent!;
         return
@@ -124,26 +124,26 @@ public partial class MainWindow
         var grid = (Grid)NetLabel.Parent!;
         return
         [
-            new(150, 82, () =>
+            new(155, 82, () =>
             {
                 Define(grid, "Auto,*,*", "Auto,*");
                 At(NetLabel, 0, 0, cols: 2);
-                At(DownLabel, 1, 0); At(Down, 1, 1, HorizontalAlignment.Right, size: 20);
-                At(UpLabel, 2, 0); At(Up, 2, 1, HorizontalAlignment.Right, size: 20);
+                At(DownLabel, 1, 0); At(DownBox, 1, 1, HorizontalAlignment.Right, size: 20, margin: new(8, 0, 0, 0));
+                At(UpLabel, 2, 0); At(UpBox, 2, 1, HorizontalAlignment.Right, size: 20, margin: new(8, 0, 0, 0));
             }),
-            new(112, 124, () =>
+            new(122, 144, () =>
             {
                 Define(grid, "Auto,2*,Auto,Auto,2*,Auto,Auto,*", "*");
                 At(NetLabel, 0, 0);
-                At(DownLabel, 2, 0); At(Down, 3, 0, size: 21);
-                At(UpLabel, 5, 0); At(Up, 6, 0, size: 21);
+                At(DownLabel, 2, 0); At(DownBox, 3, 0, size: 21, autoRow: true);
+                At(UpLabel, 5, 0); At(UpBox, 6, 0, size: 21, autoRow: true);
             }),
-            new(300, 48, () =>
+            new(320, 48, () =>
             {
                 Define(grid, "Auto,*", "Auto,*,Auto,*");
                 At(NetLabel, 0, 0, cols: 4);
-                At(DownLabel, 1, 0); At(Down, 1, 1, size: 20, margin: new(8, 0, 8, 0));
-                At(UpLabel, 1, 2); At(Up, 1, 3, size: 20, margin: new(8, 0, 0, 0));
+                At(DownLabel, 1, 0); At(DownBox, 1, 1, size: 20, margin: new(8, 0, 8, 0));
+                At(UpLabel, 1, 2); At(UpBox, 1, 3, size: 20, margin: new(8, 0, 0, 0));
             }),
         ];
     }
@@ -174,16 +174,29 @@ public partial class MainWindow
         }
     }
 
-    static void Define(Grid g, string rows, string cols) =>
+    static void Define(Grid g, string rows, string cols)
+    {
         (g.RowDefinitions, g.ColumnDefinitions) = (new RowDefinitions(rows), new ColumnDefinitions(cols));
+        // Grid husker hvilke celler barna ligger i til et av dem bytter rad, og krasjer hvis radene er blitt færre i mellomtiden.
+        // Flytt derfor alltid ett barn. At() setter den riktige raden etterpå.
+        if (g.Children.Count > 0) Grid.SetRow(g.Children[0], Grid.GetRow(g.Children[0]) + 1);
+    }
 
     static void At(Control c, int row, int col, HorizontalAlignment h = HorizontalAlignment.Stretch,
-        int rows = 1, int cols = 1, Thickness margin = default, double? size = null)
+        int rows = 1, int cols = 1, Thickness margin = default, double? size = null, bool autoRow = false)
     {
         Grid.SetRow(c, row); Grid.SetColumn(c, col); Grid.SetRowSpan(c, rows); Grid.SetColumnSpan(c, cols);
         c.HorizontalAlignment = h;
         c.VerticalAlignment = c is Sparkline ? VerticalAlignment.Stretch : VerticalAlignment.Center;
         c.Margin = margin;
+        if (c is GrowBox g)
+        {
+            (g.AlignRight, g.GrowInAutoRow) = (h == HorizontalAlignment.Right, autoRow);
+            c.HorizontalAlignment = HorizontalAlignment.Stretch;
+            c.VerticalAlignment = VerticalAlignment.Stretch;
+            g.InvalidateMeasure();
+            c = g.Child!;
+        }
         if (size is { } s && c is TextBlock t) t.FontSize = s;
     }
 }

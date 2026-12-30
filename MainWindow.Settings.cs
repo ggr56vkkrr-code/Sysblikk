@@ -37,7 +37,7 @@ public partial class MainWindow
             PresetList.Children.Add(b);
         }
         Board.Changed += cells => Change(() => { _set.Store(cells); _set.AutoLayout = false; });
-        SizeChanged += (_, _) => { if (_set.AutoLayout) Board.Cells = CurrentCells(); };
+        SizeChanged += (_, _) => { ScaleFrame(); if (_set.AutoLayout) Board.Cells = CurrentCells(); };
         BarBox.IsCheckedChanged += (_, _) => Change(() => _set.HideBar = BarBox.IsChecked == true);
         LockBox.IsCheckedChanged += (_, _) => Change(() => _set.Locked = LockBox.IsChecked == true);
         KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Escape) e.Handled = Board.Cancel(); };
@@ -115,6 +115,20 @@ public partial class MainWindow
         return _set.AutoLayout ? CardLayout.Preset(w < 560 && h > w ? "column" : "standard", _set.Hidden) : _set.Visible;
     }
 
+    /// <summary>Marger, hjørner og bunnlinja vokser med vinduet, så de ikke blir bittesmå på en stor skjerm.</summary>
+    void ScaleFrame()
+    {
+        double w = Bounds.Width > 0 ? Bounds.Width - PanelWidth : _set.Width, h = Bounds.Height > 0 ? Bounds.Height : _set.Height;
+        double k = Math.Round(Math.Clamp(Math.Min(w / 1100, h / 680), 1, 3), 1);
+        Board.Gap = 12 * k;
+        Main.Margin = new Thickness(16 * k, 16 * k, 16 * k, 8 * k);
+        Main.RowSpacing = 8 * k;
+        Application.Current!.Resources["CardPadding"] = new Thickness(16 * k, 14 * k);
+        Application.Current!.Resources["Radius"] = new CornerRadius(_set.Radius * k);
+        Status.FontSize = 12 * k;
+        foreach (var b in new[] { OpenSettings, UpdateButton }) (b.FontSize, b.Padding) = (12 * k, new Thickness(8 * k, 4 * k));
+    }
+
     void Apply()
     {
         bool systemDark = Application.Current!.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Dark;
@@ -126,7 +140,7 @@ public partial class MainWindow
         Set("Plane", Color.Parse(p.Plane)); Set("Card", Color.Parse(p.Card)); Set("Line", Color.Parse(p.Line));
         Set("Ink", Color.Parse(p.Ink)); Set("Ink2", Color.Parse(p.Ink2));
         Set("Accent", accent); Set("Track", accent, 0.2);
-        Application.Current!.Resources["Radius"] = new CornerRadius(_set.Radius);
+        ScaleFrame();
         // Fluent-kontrollene (avkryssing, glidere) skal følge samme farge.
         foreach (var k in new[] { "SystemAccentColor", "SystemAccentColorDark1", "SystemAccentColorLight1" })
             Application.Current!.Resources[k] = accent;

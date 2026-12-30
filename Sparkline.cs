@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 namespace Puls;
 
 /// <summary>Siste minutt som linje, 0–100 %. Hold musen over for å lese av et tidspunkt.</summary>
@@ -33,14 +34,18 @@ public class Sparkline : Control
     public override void Render(DrawingContext ctx)
     {
         double w = Bounds.Width, h = Bounds.Height, top = 4, bottom = h - 2;
+        // Kortet skalerer alt det tegner. Strekene skal ikke bli like mye tykkere som teksten.
+        double thin = 1 / Math.Sqrt(Math.Max(1, this.FindAncestorOfType<FitBox>()?.Zoom ?? 1));
         ctx.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size)); // gjør hele flaten følsom for musen
-        ctx.DrawLine(new Pen(Grid, 1), new Point(0, bottom), new Point(w, bottom));
+        ctx.DrawLine(new Pen(Grid, thin), new Point(0, bottom), new Point(w, bottom));
+        foreach (double y in new[] { top, (top + bottom) / 2 }) // 100 og 50 %
+            ctx.DrawLine(new Pen(Grid, thin, new DashStyle([4, 4], 0)), new Point(0, y), new Point(w, y));
 
         double step = (w - 6) / (Capacity - 1);
         double X(int i) => w - 5 - (_values.Count - 1 - i) * step;
         double Y(double v) => bottom - Math.Clamp(v, 0, 100) / 100 * (bottom - top);
 
-        var pen = new Pen(Stroke, 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        var pen = new Pen(Stroke, 2 * thin, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
         var fill = (Stroke as ISolidColorBrush)?.Color is { } c ? new SolidColorBrush(c, 0.12) : null;
         for (int start = 0; start < _values.Count; start++)
         {
@@ -55,7 +60,7 @@ public class Sparkline : Control
             start = end;
         }
         if (_values.Count > 0 && _values[^1] is { } last && _hoverX is null)
-            ctx.DrawEllipse(Stroke, null, new Point(X(_values.Count - 1), Y(last)), 4, 4);
+            ctx.DrawEllipse(Stroke, null, new Point(X(_values.Count - 1), Y(last)), 4 * thin, 4 * thin);
 
         if (_hoverX is { } hx && _values.Count > 0)
         {
@@ -79,11 +84,25 @@ public class Sparkline : Control
             var g = new StreamGeometry();
             using var o = g.Open();
             o.BeginFigure(closed ? new Point(X(a), bottom) : new Point(X(a), Y(_values[a]!.Value)), closed);
-            for (int i = a; i <= b; i++) o.LineTo(new Point(X(i), Y(_values[i]!.Value)));
+            if (closed) o.LineTo(new Point(X(a), Y(_values[a]!.Value)));
+            // Myk kurve gjennom alle målingene. Helningen er flat i topper og bunner, så kurven aldri viser mer enn det som ble målt.
+            double third = step / 3;
+            for (int i = a; i < b; i++)
+                o.CubicBezierTo(new Point(X(i) + third, Y(_values[i]!.Value + Slope(i, a, b) / 3)),
+                    new Point(X(i + 1) - third, Y(_values[i + 1]!.Value - Slope(i + 1, a, b) / 3)),
+                    new Point(X(i + 1), Y(_values[i + 1]!.Value)));
             if (closed) o.LineTo(new Point(X(b), bottom));
             o.EndFigure(closed);
             return g;
         }
+    }
+
+    /// <summary>Endring per måling i punkt i (harmonisk snitt av endringene på hver side).</summary>
+    double Slope(int i, int first, int last)
+    {
+        if (i == first || i == last) return 0;
+        double before = _values[i]!.Value - _values[i - 1]!.Value, after = _values[i + 1]!.Value - _values[i]!.Value;
+        return before * after <= 0 ? 0 : 2 * before * after / (before + after);
     }
 
     FontFamily Font => GetValue(Avalonia.Controls.Documents.TextElement.FontFamilyProperty);

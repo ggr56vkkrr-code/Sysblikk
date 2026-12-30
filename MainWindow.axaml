@@ -6,7 +6,7 @@
     <Style Selector="Border.card">
       <Setter Property="Background" Value="{DynamicResource Card}"/>
       <Setter Property="CornerRadius" Value="{DynamicResource Radius}"/>
-      <Setter Property="Padding" Value="16,14"/>
+      <Setter Property="Padding" Value="{DynamicResource CardPadding}"/>
     </Style>
     <Style Selector="TextBlock.label"><Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
     <Style Selector="TextBlock.sub">
@@ -45,14 +45,14 @@
 
   <Panel x:Name="Root">
   <Grid x:Name="Body" ColumnDefinitions="*,Auto">
-    <Grid RowDefinitions="*,Auto" Margin="16,16,16,8" RowSpacing="8">
+    <Grid x:Name="Main" RowDefinitions="*,Auto" Margin="16,16,16,8" RowSpacing="8">
       <p:Dashboard x:Name="Board">
       <!-- Plasseringen inne i kortene står i MainWindow.Cards.cs, for den avhenger av formen på kortet. -->
       <Border x:Name="CpuCard" Classes="card" Tag="cpu" ClipToBounds="True">
         <p:FitBox x:Name="CpuFit">
         <Grid>
           <StackPanel x:Name="CpuHead" Spacing="2"><TextBlock Classes="label" Text="Prosessor"/><TextBlock x:Name="CpuName" Classes="sub" TextWrapping="Wrap" Text="Leser sensorer …"/></StackPanel>
-          <TextBlock x:Name="CpuLoad" Classes="hero" Text="–"/>
+          <p:GrowBox x:Name="CpuLoadBox" Max="2"><TextBlock x:Name="CpuLoad" Classes="hero" Text="–"/></p:GrowBox>
           <StackPanel x:Name="CpuTempBox">
             <StackPanel x:Name="CpuTempRow" Orientation="Horizontal" Spacing="8">
               <Ellipse x:Name="CpuDot" Width="9" Height="9" IsVisible="False"/><TextBlock x:Name="CpuTemp" Classes="value" Text="–"/>
@@ -69,7 +69,7 @@
         <p:FitBox x:Name="GpuFit">
         <Grid>
           <StackPanel x:Name="GpuHead" Spacing="2"><TextBlock Classes="label" Text="Skjermkort"/><TextBlock x:Name="GpuName" Classes="sub" TextWrapping="Wrap" Text="Leser sensorer …"/></StackPanel>
-          <TextBlock x:Name="GpuLoad" Classes="hero" Text="–"/>
+          <p:GrowBox x:Name="GpuLoadBox" Max="2"><TextBlock x:Name="GpuLoad" Classes="hero" Text="–"/></p:GrowBox>
           <StackPanel x:Name="GpuTempBox">
             <StackPanel x:Name="GpuTempRow" Orientation="Horizontal" Spacing="8">
               <Ellipse x:Name="GpuDot" Width="9" Height="9" IsVisible="False"/><TextBlock x:Name="GpuTemp" Classes="value" Text="–"/>
@@ -84,7 +84,7 @@
       <Border x:Name="RamCard" Classes="card" Tag="ram" ClipToBounds="True">
         <p:FitBox x:Name="RamFit">
         <Grid>
-          <TextBlock x:Name="RamLabel" Classes="label" Text="Minne"/><TextBlock x:Name="Ram" Classes="value" Text="–"/>
+          <TextBlock x:Name="RamLabel" Classes="label" Text="Minne"/><p:GrowBox x:Name="RamBox"><TextBlock x:Name="Ram" Classes="value" Text="–"/></p:GrowBox>
           <p:Meter x:Name="RamBar"/><TextBlock x:Name="RamSub" Classes="sub" TextWrapping="Wrap" Text=" "/>
         </Grid>
         </p:FitBox>
@@ -92,7 +92,7 @@
       <Border x:Name="DiskCard" Classes="card" Tag="disk" ClipToBounds="True">
         <p:FitBox x:Name="DiskFit">
         <Grid>
-          <TextBlock x:Name="DiskLabel" Classes="label" Text="Disk"/><TextBlock x:Name="Disk" Classes="value" Text="–"/>
+          <TextBlock x:Name="DiskLabel" Classes="label" Text="Disk"/><p:GrowBox x:Name="DiskBox"><TextBlock x:Name="Disk" Classes="value" Text="–"/></p:GrowBox>
           <p:Meter x:Name="DiskBar"/><TextBlock x:Name="DiskSub" Classes="sub" TextWrapping="Wrap" Text=" "/>
         </Grid>
         </p:FitBox>
@@ -101,8 +101,8 @@
         <p:FitBox x:Name="NetFit">
         <Grid>
           <TextBlock x:Name="NetLabel" Classes="label" Text="Nettverk"/>
-          <TextBlock x:Name="DownLabel" Classes="sub" Text="Ned"/><TextBlock x:Name="Down" Classes="value" Text="–"/>
-          <TextBlock x:Name="UpLabel" Classes="sub" Text="Opp"/><TextBlock x:Name="Up" Classes="value" Text="–"/>
+          <TextBlock x:Name="DownLabel" Classes="sub" Text="Ned"/><p:GrowBox x:Name="DownBox" Ems="5.8" Max="2"><TextBlock x:Name="Down" Classes="value" Text="–"/></p:GrowBox>
+          <TextBlock x:Name="UpLabel" Classes="sub" Text="Opp"/><p:GrowBox x:Name="UpBox" Ems="5.8" Max="2"><TextBlock x:Name="Up" Classes="value" Text="–"/></p:GrowBox>
         </Grid>
         </p:FitBox>
       </Border>
