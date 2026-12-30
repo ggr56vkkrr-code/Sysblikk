@@ -183,7 +183,7 @@
             <TextBlock x:Name="RgbCount" TextWrapping="Wrap" FontSize="13" Text="Sjekker …"/>
             <TextBlock x:Name="RgbWorking" Classes="sub" TextWrapping="Wrap"/>
             <StackPanel x:Name="RgbNotes" Spacing="12" Margin="0,8,0,0"/>
-            <CheckBox x:Name="RgbAutostart" Content="Start OpenRGB sammen med Windows" IsVisible="False" Margin="0,8,0,0"/>
+            <CheckBox x:Name="RgbAutostart" Content="Start OpenRGB med Windows" IsVisible="False" Margin="0,8,0,0"/>
             <StackPanel x:Name="RgbDevices" Spacing="14" Margin="0,14,0,0"/>
             <TextBlock Classes="section" Text="Utstyr som kan ha lys"/>
             <TextBlock x:Name="RgbHardware" Classes="sub" TextWrapping="Wrap"/>
