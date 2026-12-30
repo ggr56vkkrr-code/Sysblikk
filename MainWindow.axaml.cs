@@ -17,16 +17,13 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         (Width, Height) = (_set.Width, _set.Height);
+        InitPlacement();
         TempHelp.Click += (_, _) => FixCpuTemp();
         InitBar();
         InitSettings();
         Apply();
         Opened += (_, _) => _ = Task.Run(Loop);
-        Closing += (_, _) =>
-        {
-            if (WindowState == WindowState.Normal) (_set.Width, _set.Height) = (Bounds.Width - PanelWidth, Bounds.Height);
-            _set.Save();
-        };
+        Closing += (_, _) => SavePlacement();
         Closed += (_, _) => _stop.Cancel();
         if (Program.Demo) Title = "Puls (demo med oppdiktede tall)";
     }
@@ -143,6 +140,7 @@ public partial class MainWindow : Window
         try
         {
             if (!WindowsSensors.HasDriver) { Process.Start(new ProcessStartInfo("https://pawnio.eu") { UseShellExecute = true }); return; }
+            SavePlacement(); // den nye prosessen leser innstillingene før denne er lukket
             if (Program.Elevate()) Close();
         }
         catch (System.ComponentModel.Win32Exception) { } // avbrutt i Windows-dialogen

@@ -6,6 +6,7 @@ Enkel hardware-monitor for Windows: prosessor, skjermkort, minne, disk og nettve
 - `Puls.exe --demo` viser oppdiktede tall. Tema velges i appen under «Tilpass».
 - Prosessortemperatur krever driveren PawnIO (pawnio.eu) og at Puls kjører som administrator.
 - Innstillinger lagres i `%APPDATA%\Puls\settings.json`. Slett filen for å starte på nytt.
+- Puls åpner der vinduet sto sist. Er den skjermen koblet fra, åpner det midt på hovedskjermen.
 - Topplinja vises når musen er øverst i vinduet. Kan slås av under «Tilpass».
 - Kort flyttes og strekkes med musen. Oppsettet er et rutenett på 24 x 24 som følger vinduet.
 - Er PawnIO installert, ber Puls om administrator ved oppstart. Kan slås av under «Tilpass».
