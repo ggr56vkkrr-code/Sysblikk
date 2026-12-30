@@ -12,7 +12,7 @@ public static partial class RgbScan
     /// <summary>Andre programmer som kan sette farge på det samme utstyret. Navnet er starten på navnet til prosessen.</summary>
     static readonly (string Process, string Name)[] Others =
     [
-        ("ArmouryCrate", "Armoury Crate"), ("LightingService", "ASUS Aura"), ("Razer Synapse", "Razer Synapse"), ("RazerAppEngine", "Razer Synapse"),
+        ("SignalRgbService", "Bakgrunnstjenesten til SignalRGB"), ("ArmouryCrate", "Armoury Crate"), ("LightingService", "ASUS Aura"), ("Razer Synapse", "Razer Synapse"), ("RazerAppEngine", "Razer Synapse"),
         ("lghub", "Logitech G HUB"), ("MSI Center", "MSI Center"), ("MysticLight", "MSI Mystic Light"), ("RGBFusion", "Gigabyte RGB Fusion"),
         ("NZXT CAM", "NZXT CAM"), ("SteelSeriesGG", "SteelSeries GG"), ("L-Connect", "Lian Li L-Connect"),
     ];

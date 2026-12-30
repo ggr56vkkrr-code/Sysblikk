@@ -4,6 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input.Platform;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Threading;
 namespace Puls;
@@ -102,11 +103,9 @@ public partial class MainWindow
                 b.Click += (_, _) => _ = RunRgb(n.Action, b);
                 box.Children.Add(b);
             }
-            RgbNotes.Children.Add(new Border
-            {
-                Child = box, Padding = new(10, 0, 0, 0), BorderThickness = new(3, 0, 0, 0),
-                BorderBrush = Brush(n.Warn ? "Warn" : "Ink2"),
-            });
+            var note = new Border { Child = box, Padding = new(10, 0, 0, 0), BorderThickness = new(3, 0, 0, 0) };
+            note[!Border.BorderBrushProperty] = new DynamicResourceExtension(n.Warn ? "Warn" : "Ink2");
+            RgbNotes.Children.Add(note);
         }
 
         RgbDevices.Children.Clear();
