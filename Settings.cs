@@ -25,6 +25,9 @@ public class Settings
     public List<string> Hidden { get; set; } = [];
     public double Width { get; set; } = 860;
     public double Height { get; set; } = 540;
+    /// <summary>Øvre venstre hjørne i skjermpiksler. Tom til vinduet har vært lukket én gang.</summary>
+    public int? X { get; set; }
+    public int? Y { get; set; }
 
     public static string FilePath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Puls", "settings.json");
