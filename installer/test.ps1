@@ -99,6 +99,7 @@ $for = (Get-Process OpenRGB).Id
 function Rapport { Start-Process $exe "--rgb-rapport `"$rapport`"" -Wait; $r = Get-Content $rapport -Raw; Write-Host $r; $r }
 $tekst = Rapport
 Sjekk ($tekst -match 'lukke SignalRGB' -and $tekst -match 'hindre at SignalRGB' -and $tekst -match 'lystjenesten til Armoury Crate') 'RGB-sjekken ser det som forstyrrer'
+Sjekk ($tekst -match 'PawnIO: ja\.' -and $tekst -match 'Har lett \d+ ganger') 'rapporten viser at driveren kjører, og hva OpenRGB skriver'
 Sjekk ($tekst -match 'som administrator: nei') 'RGB-sjekken ser at OpenRGB mangler administrator'
 $p = Start-Process $exe "--rgb-rydd på $jeg" -Wait -PassThru
 function Starter($t) { sc.exe qc $t | Select-String START_TYPE }

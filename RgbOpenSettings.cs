@@ -11,10 +11,13 @@ namespace Puls;
 /// </summary>
 public static class RgbOpenSettings
 {
-    const uint AskVersion = 40, SetFlags = 52, ServerFlags = 53, GetBuses = 120, GetSettings = 250, ModifySettings = 252, SaveSettings = 254;
+    const uint AskVersion = 40, SetFlags = 52, ServerFlags = 53, DetectionComplete = 103, GetBuses = 120, Rescan = 140, GetSettings = 250, ModifySettings = 252, SaveSettings = 254;
 
     /// <summary>Buses er kontaktene OpenRGB har til minne og hovedkort (SMBus). Corsair er letingen etter Corsair-utstyr som er på.</summary>
-    public record Info(IReadOnlyList<string> Buses, IReadOnlyList<string> Corsair);
+    public record Info(IReadOnlyList<string> Buses, IReadOnlyList<string> Corsair)
+    {
+        public bool HasMemoryBus => Buses.Any(b => b.Contains("PawnIO"));
+    }
 
     // Det vi har slått av, så det kan slås på igjen.
     static readonly string OffFile = Path.Combine(
@@ -24,6 +27,40 @@ public static class RgbOpenSettings
 
     /// <summary>null når OpenRGB ikke svarer eller er for gammelt.</summary>
     public static Info? Read() => Use(s => new Info(Buses(s), Corsair(s)));
+
+    /// <summary>
+    /// Ber OpenRGB lete etter utstyr på nytt, og venter til det er ferdig. OpenRGB tåler ikke at det spørres igjen mens det leter:
+    /// da får det alt dobbelt. Derfor må den som kaller vente på svaret, og ikke spørre rett etter at OpenRGB er startet.
+    /// </summary>
+    public static bool Detect() => Use(s =>
+    {
+        Send(s, Rescan, []);
+        s.ReadTimeout = 90_000;
+        Receive(s, DetectionComplete, 100_000);
+        return true;
+    });
+
+    /// <summary>Det OpenRGB selv skriver om kontakten med minne og hovedkort ved siste leting. Til rapporten.</summary>
+    public static List<string> Log()
+    {
+        try
+        {
+            var file = new DirectoryInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OpenRGB", "logs"))
+                .GetFiles("OpenRGB_*.log").OrderByDescending(f => f.Name).FirstOrDefault();
+            if (file is null) return [];
+            using var r = new StreamReader(new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            var found = new List<string>();
+            int searches = 0;
+            while (r.ReadLine() is { } line)
+            {
+                if (line.Contains("Start device detection")) { searches++; found.Clear(); }
+                else if (line.Contains("PawnIO") || line.Contains("SMBus") || line.Contains("DRAM") && line.Contains("Registering") || line.Contains("rescan events"))
+                    found.Add(line[(line.LastIndexOf(']') + 1)..].Trim());
+            }
+            return [$"Har lett {searches} ganger siden start", .. found.Take(25)];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
+    }
 
     public static bool CorsairOff() => Use(s =>
     {
@@ -96,10 +133,10 @@ public static class RgbOpenSettings
         s.Write([.. "ORGB"u8, 0, 0, 0, 0, .. BitConverter.GetBytes(packet), .. BitConverter.GetBytes(data.Length), .. data]);
 
     /// <summary>OpenRGB sender også kvitteringer og nyheter. De hoppes over.</summary>
-    static byte[] Receive(Stream s, uint packet)
+    static byte[] Receive(Stream s, uint packet, int skip = 200)
     {
         var head = new byte[16];
-        for (int i = 0; i < 200; i++)
+        for (int i = 0; i < skip; i++)
         {
             s.ReadExactly(head);
             int size = BitConverter.ToInt32(head, 12);

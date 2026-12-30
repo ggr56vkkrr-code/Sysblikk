@@ -85,7 +85,7 @@ public sealed class RgbControl(Action<RgbState> show)
                             if (_open.Devices.Index().FirstOrDefault(d => OpenKey(_open.Devices, d.Index) == r.Device).Item is { } target)
                                 _open.Resize(target.Index, r.Zone, r.Leds);
                         if (blocked && !pc.SignalRgbRunning) _detect = true; // SignalRGB kan ha holdt på noe OpenRGB ikke fant
-                        if (_detect) { _detect = false; if (!pc.SignalRgbRunning) RgbOpen.Detect(); }
+                        TryDetect(pc);
                         if (Scan(pc)) { painted = null; _slowDone.Clear(); }
                         blocked = pc.SignalRgbRunning;
                     }
@@ -116,6 +116,20 @@ public sealed class RgbControl(Action<RgbState> show)
         }
         catch (OperationCanceledException) { }
         finally { Release(); }
+    }
+
+    static readonly TimeSpan DetectPause = TimeSpan.FromSeconds(60);
+    DateTime _serverSince; // når OpenRGB svarte første gang
+    Task? _detecting;
+    bool _doublesTried;
+
+    /// <summary>Aldri to letinger på en gang, og ikke mens OpenRGB nettopp har startet og leter av seg selv.</summary>
+    void TryDetect(RgbPc pc)
+    {
+        if (!_detect || pc.SignalRgbRunning || _detecting is { IsCompleted: false }) return;
+        if (_serverSince == default || DateTime.UtcNow < _serverSince + DetectPause) return; // prøves igjen ved neste sjekk
+        _detect = false;
+        _detecting = Task.Run(RgbOpenSettings.Detect);
     }
 
     void Release()
@@ -153,6 +167,9 @@ public sealed class RgbControl(Action<RgbState> show)
 
     static string Numbered(string name, IEnumerable<string> all, string key) => all.Count(n => n == name) > 1 ? $"{name} ({key[(key.LastIndexOf('/') + 1)..]})" : name;
 
+    /// <summary>Hjelper ikke en omstart, foreslås den ikke igjen.</summary>
+    public static volatile bool RestartTried;
+
     bool _skipCorsair;
     static bool IsCorsair(OpenRGB.NET.Device d) => $"{d.Vendor} {d.Name}".Contains("Corsair", StringComparison.OrdinalIgnoreCase);
 
@@ -175,6 +192,9 @@ public sealed class RgbControl(Action<RgbState> show)
 
         bool server = _open.Refresh(out bool reread);
         if (reread) _open.ForgetModes();
+        if (!server) { _serverSince = default; _doublesTried = false; _detect = false; }
+        else if (_serverSince == default) _serverSince = DateTime.UtcNow;
+        if (server && _open.HasDoubles && !_doublesTried) _doublesTried = _detect = true;
         show(Describe(pc, icue, _corsair, server, _open.Devices, server ? _open.Info : null));
         return fresh || reread;
     }
@@ -214,6 +234,7 @@ public sealed class RgbControl(Action<RgbState> show)
         if (corsairTwice) fix.Add("la iCUE være alene om Corsair-utstyret, i stedet for at OpenRGB også leter etter det");
         if (ours && !pc.HasDriver) fix.Add("installere driveren PawnIO, som trengs for lys på minne");
         if (ours && pc.OpenRgbElevated == false) fix.Add("starte OpenRGB på nytt som administrator, så det når minnet");
+        else if (ours && pc.HasDriver && info is { HasMemoryBus: false } && !RestartTried) fix.Add("starte OpenRGB på nytt, fordi det ikke får kontakt med minnet");
         if (fix.Count > 0)
             notes.Add(new($"Noe kan forstyrre lysene. Sysblikk kan ordne det:\n• {string.Join("\n• ", fix)}\nIngen programmer blir avinstallert, og det som slås av, kan slås på igjen.", true, RgbAction.CleanUp, "Rydd opp"));
 
@@ -265,8 +286,9 @@ public sealed class RgbControl(Action<RgbState> show)
             notes.Add(new("Sysblikk har slått av lysstyring i andre programmer. Skal du bruke dem igjen, kan du slå den på.", false, RgbAction.UndoCleanUp, "Slå på igjen"));
 
         static string YesNo(bool? b) => b switch { true => "ja", false => "nei", _ => "vet ikke" };
-        string details = !server ? "" : $"OpenRGB som administrator: {YesNo(pc.OpenRgbElevated)}. PawnIO: {YesNo(pc.HasDriver)}. Kontakt med minne og kort: "
-            + (info is null ? "vet ikke" : info.Buses.Count == 0 ? "ingen" : string.Join(", ", info.Buses)) + ".";
+        string details = !server ? "" : $"OpenRGB som administrator: {YesNo(pc.OpenRgbElevated)}. PawnIO: {YesNo(pc.HasDriver)}{(pc.HasDriver && !RgbSetup.DriverRuns() ? ", men ikke startet" : "")}. Kontakt med minne og kort: "
+            + (info is null ? "vet ikke" : info.Buses.Count == 0 ? "ingen" : string.Join(", ", info.Buses)) + "."
+            + string.Concat(RgbOpenSettings.Log().Select(l => $"{Environment.NewLine}- {l}"));
         return new(devices, notes, pc.Hardware, pc.OpenRgbExe is null || (pc.OpenRgbOwnAutostart && !pc.OpenRgbAutostart) ? null : pc.OpenRgbAutostart, details);
     }
 

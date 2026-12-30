@@ -274,8 +274,9 @@ public partial class MainWindow
             bool open = await Task.Run(() => undo ? !RgbOpenSettings.CorsairIsOff || RgbOpenSettings.CorsairOnAgain() : !pc.IcueRunning || !pc.OpenRgbRunning || RgbOpenSettings.CorsairOff());
             bool admin = undo ? pc.Cleanup.CanUndo
                 : pc.SignalRgbRunning || pc.Cleanup is { AuraService: true } or { SignalService: true } or { SignalStartup: true }
-                  || (pc.OpenRgbExe is not null && (!pc.HasDriver || pc.OpenRgbElevated == false));
+                  || (pc.OpenRgbExe is not null && (!pc.HasDriver || pc.OpenRgbElevated == false || (pc.OpenRgbRunning && RgbOpenSettings.Read() is { HasMemoryBus: false })));
             var result = admin ? await RgbCleanup.Run(undo, _stop.Token) : RgbSetup.Result.Ok;
+            if (!undo && result != RgbSetup.Result.Cancelled) RgbControl.RestartTried = true;
             RgbWorking.Text = result switch
             {
                 RgbSetup.Result.Ok when !open => "OpenRGB svarte ikke, så letingen etter Corsair der er ikke endret. Resten er ordnet.",

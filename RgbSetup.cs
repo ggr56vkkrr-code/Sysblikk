@@ -97,13 +97,22 @@ public static class RgbSetup
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException) { return (int)Result.Install; }
     }
 
+    /// <summary>Installert er ikke nok: driveren må også være startet. Å få nei når man åpner den, betyr at den kjører.</summary>
+    public static bool DriverRuns()
+    {
+        try { File.OpenHandle(@"\\?\GLOBALROOT\Device\PawnIO").Dispose(); return true; }
+        catch (UnauthorizedAccessException) { return true; }
+        catch (Exception e) when (e is IOException or ArgumentException or NotSupportedException) { return false; }
+    }
+
     /// <summary>Minne og noen hovedkort krever driveren, og at OpenRGB kjører som administrator. Kjøres som administrator.</summary>
     public static Result RestartForMemory()
     {
         if (!File.Exists(OpenRgbExe)) return Result.Ok;
         bool driver = HasDriver(), hadDriver = driver;
         if (!driver) { Setup(PawnIo, "-install", "-silent"); driver = HasDriver(); }
-        if (IsRunning() && (RgbCleanup.IsElevated("OpenRGB") == false || driver != hadDriver))
+        if (driver && !DriverRuns()) Tool("sc.exe", "start", "PawnIO");
+        if (IsRunning() && (RgbCleanup.IsElevated("OpenRGB") == false || driver != hadDriver || RgbOpenSettings.Read() is { HasMemoryBus: false }))
         {
             Close("OpenRGB");
             if (!StartFromTask()) Process.Start(new ProcessStartInfo(OpenRgbExe, "--server --startminimized") { UseShellExecute = false })?.Dispose();
