@@ -15,8 +15,8 @@ Enkel hardware-monitor for Windows: prosessor, skjermkort, minne, disk og nettve
 - Klokkefart og strømbruk for prosessoren krever det samme som temperaturen.
 - Sysblikk ser etter ny versjon på GitHub ved start og hver sjette time, laster den ned og installerer den når programmet lukkes. «Oppdater» nederst i vinduet gjør det med en gang. Kan slås av under «Tilpass». Gjelder installert utgave; en løs exe-fil viser bare lenke til nedlastingen.
 - «RGB-lys» nederst i vinduet setter farge på lysene, felles eller for hver enhet og kontakt, og viser hva som er funnet på PC-en:
-  - Corsair styres gjennom iCUE sin tilkobling for andre programmer (iCUE SDK). Lisensen tillater ikke at vi deler ut dll-en, så brukeren henter den fra Corsair i panelet. Adresse og kontrollsummer står i `RgbIcue.cs`.
-  - Resten styres gjennom [OpenRGB](https://openrgb.org), som må kjøre med «SDK Server» på.
+  - Corsair styres gjennom iCUE sin tilkobling for andre programmer (iCUE SDK). Lisensen tillater ikke at vi deler ut dll-en, så brukeren henter den fra Corsair i panelet. Adresse og kontrollsummer står i `RgbIcue.cs`. Viftekontrollere deles opp i vifter og lyslister når iCUE oppgir dem.
+  - Resten styres gjennom [OpenRGB](https://openrgb.org), som må kjøre med «SDK Server» på. Etter et ja fra brukeren henter Sysblikk det (med PawnIO og Visual C++ hvis de mangler), installerer det og legger en oppgave i Oppgaveplanlegging som starter det ved pålogging. En OpenRGB som finnes fra før, røres ikke. Adresser og kontrollsummer står i `RgbSetup.cs`.
   - Kontakter for vifter og lyslister må få vite antall lys. Det settes i panelet, og lagres av OpenRGB.
   - Kjører iCUE, hoppes Corsair-utstyr over i OpenRGB. Kjører SignalRGB, settes ingen farger.
   - `Sysblikk.exe --rgb-rapport fil.txt` skriver funnene til en fil uten å åpne vinduet eller endre lys.

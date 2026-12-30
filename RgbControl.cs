@@ -1,12 +1,12 @@
 namespace Puls;
 
-public enum RgbAction { None, GetIcueFile, StartOpenRgb, GetOpenRgb }
+public enum RgbAction { None, GetIcueFile, StartIcue, StartOpenRgb, SetUp }
 
 /// <summary>Et råd til brukeren. Warn betyr at noe hindrer lysene i å virke som de skal.</summary>
 public record RgbNote(string Text, bool Warn = false, RgbAction Action = RgbAction.None, string ActionText = "");
 /// <summary>En del av en enhet, for eksempel en kontakt. MaxLeds er 0 når antall lys er fast.</summary>
 public record RgbPart(string Key, string Name, int Leds, int Zone, int MaxLeds = 0);
-public record RgbDevice(string Key, string Name, string Via, string Note = "", bool Ok = true, IReadOnlyList<RgbPart>? Parts = null);
+public record RgbDevice(string Key, string Name, string Via, string Note = "", bool Ok = true, IReadOnlyList<RgbPart>? Parts = null, string Detail = "");
 /// <summary>Fargene som 0xRRGGBB. En del uten egen farge følger enheten, og enheten følger fellesfargen.</summary>
 public record RgbColors(int? Common, IReadOnlyDictionary<string, int> Own)
 {
@@ -14,7 +14,8 @@ public record RgbColors(int? Common, IReadOnlyDictionary<string, int> Own)
         part is not null && Own.TryGetValue(part, out int p) ? p : Own.TryGetValue(device, out int d) ? d : Common;
     public bool Same(RgbColors o) => Common == o.Common && Own.Count == o.Own.Count && Own.All(c => o.Own.TryGetValue(c.Key, out int v) && v == c.Value);
 }
-public record RgbState(IReadOnlyList<RgbDevice> Devices, IReadOnlyList<RgbNote> Notes, IReadOnlyList<string> Hardware);
+/// <summary>Autostart er null når valget om å starte OpenRGB sammen med Windows ikke gjelder.</summary>
+public record RgbState(IReadOnlyList<RgbDevice> Devices, IReadOnlyList<RgbNote> Notes, IReadOnlyList<string> Hardware, bool? Autostart = null);
 
 /// <summary>
 /// Finner ut hva denne PC-en har, og setter farge på lysene, felles eller for hver del. For å unngå konflikt har hver enhet bare én vei:
@@ -28,7 +29,7 @@ public sealed class RgbControl(Action<RgbState> show)
     readonly RgbIcue _icue = new();
     readonly RgbOpen _open = new();
     List<RgbIcue.Device> _corsair = [];
-    volatile bool _on, _watching, _rescan;
+    volatile bool _on, _watching, _rescan, _detect;
     volatile RgbColors _colors = new(null, new Dictionary<string, int>());
     volatile bool _letGo;
     readonly System.Collections.Concurrent.ConcurrentQueue<(string Device, int Zone, int Leds)> _resize = new();
@@ -47,7 +48,8 @@ public sealed class RgbControl(Action<RgbState> show)
         Wake();
     }
 
-    public void Rescan() { _rescan = true; Wake(); }
+    /// <summary>detect ber også OpenRGB lete på nytt, for eksempel når noe er koblet til eller et annet program slapp det.</summary>
+    public void Rescan(bool detect = false) { if (detect) _detect = true; _rescan = true; Wake(); }
 
     /// <summary>Sier hvor mange lys som er koblet til en kontakt.</summary>
     public void Resize(string device, int zone, int leds) { _resize.Enqueue((device, zone, leds)); Rescan(); }
@@ -82,6 +84,8 @@ public sealed class RgbControl(Action<RgbState> show)
                         while (_resize.TryDequeue(out var r))
                             if (_open.Devices.Index().FirstOrDefault(d => OpenKey(_open.Devices, d.Index) == r.Device).Item is { } target)
                                 _open.Resize(target.Index, r.Zone, r.Leds);
+                        if (blocked && !pc.SignalRgbRunning) _detect = true; // SignalRGB kan ha holdt på noe OpenRGB ikke fant
+                        if (_detect) { _detect = false; if (!pc.SignalRgbRunning) RgbOpen.Detect(); }
                         if (Scan(pc)) { painted = null; _slowDone.Clear(); }
                         blocked = pc.SignalRgbRunning;
                     }
@@ -127,7 +131,7 @@ public sealed class RgbControl(Action<RgbState> show)
             for (int i = 0; i < _corsair.Count; i++)
             {
                 string key = IcueKey(_corsair, i);
-                _icue.Paint(_corsair[i], led => c.Of(key, IcuePart(key, RgbIcue.Group(led))));
+                _icue.Paint(_corsair[i], p => c.Of(key, $"{key}/{p.Key}"));
             }
         var open = _open.Devices;
         for (int i = 0; i < open.Length; i++)
@@ -146,7 +150,6 @@ public sealed class RgbControl(Action<RgbState> show)
     static string OpenKey(IReadOnlyList<OpenRGB.NET.Device> all, int i) => $"OpenRGB/{all[i].Name}/{all.Take(i).Count(d => d.Name == all[i].Name) + 1}";
     static string OpenPart(string device, OpenRGB.NET.Zone z) => $"{device}/{z.Index} {z.Name}";
     static string IcueKey(IReadOnlyList<RgbIcue.Device> all, int i) => $"iCUE/{all[i].Name}/{all.Take(i).Count(d => d.Name == all[i].Name) + 1}";
-    static string IcuePart(string device, int group) => $"{device}/{group}";
 
     static string Numbered(string name, IEnumerable<string> all, string key) => all.Count(n => n == name) > 1 ? $"{name} ({key[(key.LastIndexOf('/') + 1)..]})" : name;
 
@@ -162,7 +165,8 @@ public sealed class RgbControl(Action<RgbState> show)
         {
             icue = _icue.Connect();
             var now = icue == RgbIcue.Link.Connected ? _icue.Devices() : [];
-            fresh = !now.Select(d => (d.Name, d.Leds.Length)).SequenceEqual(_corsair.Select(d => (d.Name, d.Leds.Length)));
+            static IEnumerable<string> Look(List<RgbIcue.Device> all) => all.Select(d => d.Name + string.Concat(d.Parts.Select(p => $"/{p.Key} {p.Leds.Length}")));
+            fresh = !Look(now).SequenceEqual(Look(_corsair));
             _corsair = now;
         }
         else { _icue.Dispose(); _corsair = []; }
@@ -180,9 +184,9 @@ public sealed class RgbControl(Action<RgbState> show)
         var devices = corsair.Select((d, i) =>
         {
             string key = IcueKey(corsair, i);
-            var parts = d.Leds.GroupBy(RgbIcue.Group).Select(g => new RgbPart(IcuePart(key, g.Key), RgbIcue.GroupName(g.Key), g.Count(), g.Key)).ToList();
+            var parts = d.Parts.Select(p => new RgbPart($"{key}/{p.Key}", p.Name, p.Leds.Length, 0)).ToList();
             return new RgbDevice(key, Numbered(d.Name, corsair.Select(c => c.Name), key), "iCUE",
-                d.Leds.Length == 0 ? "ingen lys" : $"{d.Leds.Length} lys", d.Leds.Length > 0, parts.Count > 1 ? parts : null);
+                d.Leds.Length == 0 ? "ingen lys" : $"{d.Leds.Length} lys", d.Leds.Length > 0, parts.Count > 1 ? parts : null, d.Detail);
         }).ToList();
         for (int i = 0; i < open.Count; i++)
         {
@@ -191,12 +195,13 @@ public sealed class RgbControl(Action<RgbState> show)
             // Den samme enheten står allerede i listen fra iCUE.
             if (viaIcue && corsair.Count > 0) continue;
             string key = OpenKey(open, i), name = Numbered(d.Name, open.Select(o => o.Name), key);
+            if (string.IsNullOrWhiteSpace(d.Name)) name = $"{Kind(d.Type)} uten navn";
             if (viaIcue) { devices.Add(new(key, name, "OpenRGB", "hoppes over, styres av iCUE", false)); continue; }
             var parts = RgbOpen.HasOneColor(d) ? [] : d.Zones.Where(z => z.LedCount > 0 || RgbOpen.IsConnector(z))
                 .Select(z => new RgbPart(OpenPart(key, z), z.Name, (int)z.LedCount, z.Index, RgbOpen.IsConnector(z) ? (int)z.LedsMax : 0)).ToList();
             bool ok = RgbOpen.CanPaint(d), connector = parts.Any(p => p.MaxLeds > 0);
             devices.Add(new(key, name, "OpenRGB",
-                ok ? (d.Leds.Length > 0 ? $"{d.Leds.Length} lys" : "") : connector ? "antall lys er ikke satt" : "kan ikke få fast farge",
+                ok ? (d.Leds.Length > 0 ? $"{d.Leds.Length} lys" : "") : connector ? "antall lys er ikke satt" : d.Leds.Length == 0 ? "OpenRGB fant ingen lys på den" : "kan ikke få fast farge",
                 ok, parts.Count > 1 || connector ? parts : null));
         }
 
@@ -204,7 +209,10 @@ public sealed class RgbControl(Action<RgbState> show)
         if (pc.SignalRgbRunning)
             notes.Add(new("SignalRGB er åpent og styrer de samme lysene. Lukk det helt, også ved klokka, så tar Sysblikk over.", true));
 
-        if (pc.IcueRunning)
+        // Mangler både OpenRGB og filen fra Corsair, ordnes begge med ett trykk.
+        bool setUp = !server && pc is { OpenRgbRunning: false, OpenRgbInstalled: false }, both = setUp && icue == RgbIcue.Link.MissingFile;
+
+        if (pc.IcueRunning && !both)
             switch (icue)
             {
                 case RgbIcue.Link.MissingFile:
@@ -220,17 +228,20 @@ public sealed class RgbControl(Action<RgbState> show)
                     notes.Add(new("Venter på svar fra iCUE. Skjer det ingenting, sjekk at SDK er slått på i innstillingene i iCUE.", true));
                     break;
             }
-        else if (pc.HasCorsair)
-            notes.Add(pc.IcueInstalled ? new("Du har utstyr fra Corsair. Åpne iCUE for å styre lysene på det.")
+        else if (!pc.IcueRunning && pc.HasCorsair)
+            notes.Add(pc.IcueInstalled ? new("Du har utstyr fra Corsair. iCUE må være åpent for at Sysblikk skal styre lysene på det.", true, pc.IcueExe is null ? RgbAction.None : RgbAction.StartIcue, "Åpne iCUE")
                 : new("Du har utstyr fra Corsair. Det kan styres med iCUE, eller med OpenRGB."));
 
         if (!server)
             notes.Add(pc switch
             {
                 { OpenRgbRunning: true } => new("OpenRGB er åpent, men svarer ikke. Velg fanen «SDK Server» i OpenRGB og trykk «Start Server».", true),
-                { OpenRgbExe: not null } => new("OpenRGB er installert, men ikke startet. Det trengs for hovedkort, minne, skjermkort og utstyr fra andre enn Corsair.", true, RgbAction.StartOpenRgb, "Start OpenRGB"),
+                { OpenRgbExe: not null } => new("OpenRGB er installert, men ikke startet. Det trengs for hovedkort, minne, skjermkort og utstyr fra andre enn Corsair.", true, pc.OpenRgbAutostart || pc.OpenRgbOwnAutostart ? RgbAction.StartOpenRgb : RgbAction.SetUp,
+                    pc.OpenRgbAutostart || pc.OpenRgbOwnAutostart ? "Start OpenRGB" : "Start nå og sammen med Windows"),
                 { OpenRgbInstalled: true } => new("OpenRGB er installert, men ikke startet. Åpne det, velg fanen «SDK Server» og trykk «Start Server».", true),
-                _ => new("Hovedkort, minne, skjermkort og utstyr fra andre enn Corsair krever gratisprogrammet OpenRGB.", true, RgbAction.GetOpenRgb, "Last ned OpenRGB"),
+                _ => new("Hovedkort, minne, skjermkort og utstyr fra andre enn Corsair krever gratisprogrammet OpenRGB. Sysblikk kan hente det (22 MB), installere det og la det starte sammen med Windows. Driveren PawnIO og Microsoft Visual C++ tas med hvis de mangler."
+                    + (both ? " For Corsair hentes også en liten fil fra dem, og da godtar du vilkårene deres." : "") + " Windows spør om lov én gang.",
+                    true, RgbAction.SetUp, both ? "Sett opp lysene" : "Installer OpenRGB"),
             });
         else if (open.Count == 0)
             notes.Add(new("OpenRGB svarer, men har ikke funnet noe ennå. Hovedkort og minne krever at OpenRGB kjører som administrator."));
@@ -242,8 +253,14 @@ public sealed class RgbControl(Action<RgbState> show)
 
         if (pc.OthersRunning.Count > 0)
             notes.Add(new($"{string.Join(", ", pc.OthersRunning)} kjører også. Blinker lysene eller bytter farge, slå av lysstyringen der."));
-        return new(devices, notes, pc.Hardware);
+        return new(devices, notes, pc.Hardware, pc.OpenRgbExe is null || (pc.OpenRgbOwnAutostart && !pc.OpenRgbAutostart) ? null : pc.OpenRgbAutostart);
     }
+
+    static string Kind(OpenRGB.NET.DeviceType type) => type switch
+    {
+        OpenRGB.NET.DeviceType.Motherboard => "Hovedkort", OpenRGB.NET.DeviceType.Dram => "Minne", OpenRGB.NET.DeviceType.Gpu => "Skjermkort",
+        OpenRGB.NET.DeviceType.Cooler => "Kjøler", OpenRGB.NET.DeviceType.Keyboard => "Tastatur", OpenRGB.NET.DeviceType.Mouse => "Mus", _ => "Enhet",
+    };
 
     /// <summary>For å kunne spørre om hjelp: det samme som står i panelet, som ren tekst.</summary>
     public static string Report(RgbState s) => string.Join(Environment.NewLine,
@@ -257,7 +274,8 @@ public sealed class RgbControl(Action<RgbState> show)
 
     static IEnumerable<string> Lines(IEnumerable<RgbDevice> devices) =>
         devices.SelectMany(d => (d.Parts ?? []).Select(p => $"  - {p.Name}: {p.Leds} lys{(p.MaxLeds > 0 ? $", kan ha opptil {p.MaxLeds}" : "")}")
-            .Prepend($"- {d.Name} (via {d.Via}{(d.Note == "" ? "" : ", " + d.Note)})"));
+            .Prepend($"- {d.Name} (via {d.Via}{(d.Note == "" ? "" : ", " + d.Note)})")
+            .Concat(d.Detail == "" ? [] : [$"  Fra iCUE: {d.Detail}"]));
 
     /// <summary>--rgb-rapport: sjekk én gang og skriv til fil, uten vindu og uten å endre noen lys.</summary>
     public static void WriteReport(string file, bool getIcueFile)
@@ -273,9 +291,9 @@ public sealed class RgbControl(Action<RgbState> show)
 
     public static readonly RgbState Demo = new(
         [new("k", "Demo-tastatur", "iCUE", "110 lys"),
-         new("v", "Demo-vifter", "iCUE", "32 lys", true, [new("v/11", "Kanal 1", 16, 11), new("v/12", "Kanal 2", 16, 12)]),
+         new("v", "Demo-vifter", "iCUE", "32 lys", true, [new("v/1", "Vifte 1", 16, 0), new("v/2", "Vifte 2", 16, 0)]),
          new("h", "Demo-hovedkort", "OpenRGB", "3 lys", true, [new("h/0", "Hovedkort", 3, 0), new("h/1", "Kontakt 1", 0, 1, 120)]),
          new("m1", "Demo-minne (1)", "OpenRGB", "8 lys"), new("m2", "Demo-minne (2)", "OpenRGB", "8 lys")],
         [new("Noen kontakter står med 0 lys. Er det koblet vifter eller lyslister til dem, velg antallet i listen under. Vet du det ikke, trykk «Høyeste».")],
-        ["Hovedkort: Demo", "Skjermkort fra Demo", "USB-utstyr fra Corsair"]);
+        ["Hovedkort: Demo", "Skjermkort fra Demo", "USB-utstyr fra Corsair"], true);
 }

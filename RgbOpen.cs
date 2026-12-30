@@ -90,6 +90,20 @@ public sealed class RgbOpen : IDisposable
         catch (Exception e) when (IsLost(e)) { Dispose(); return false; }
     }
 
+    /// <summary>Ber OpenRGB lete etter utstyr på nytt. Biblioteket mangler dette (NET_PACKET_ID_REQUEST_RESCAN_DEVICES, fra versjon 1.0).</summary>
+    public static void Detect()
+    {
+        try
+        {
+            using var tcp = new TcpClient();
+            if (!tcp.ConnectAsync(System.Net.IPAddress.Loopback, 6742).Wait(1000)) return;
+            // Hodet: «ORGB», enhet 0, pakke 140, ingen data
+            tcp.GetStream().Write([.. "ORGB"u8, 0, 0, 0, 0, 140, 0, 0, 0, 0, 0, 0, 0]);
+            Thread.Sleep(200); // la tjeneren lese den før vi kobler fra
+        }
+        catch (Exception e) when (IsLost(e)) { }
+    }
+
     /// <summary>OpenRGB lagrer antallet selv, så det trengs bare én gang.</summary>
     public void Resize(int device, int zone, int leds)
     {

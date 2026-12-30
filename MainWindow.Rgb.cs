@@ -32,7 +32,8 @@ public partial class MainWindow
         });
         OpenRgb.Click += (_, _) => TogglePanel(RgbPanel, !RgbPanel.IsVisible);
         CloseRgb.Click += (_, _) => TogglePanel(RgbPanel, false);
-        RgbRescan.Click += (_, _) => { RgbWorking.Text = "Sjekker …"; _rgb?.Rescan(); };
+        RgbRescan.Click += (_, _) => { RgbWorking.Text = "Sjekker …"; _rgb?.Rescan(detect: true); };
+        RgbAutostart.IsCheckedChanged += (_, _) => { if (!_showingAutostart) _ = SetAutostart(RgbAutostart.IsChecked == true); };
         RgbCopy.Click += async (_, _) =>
         {
             if (_rgbState is null || Clipboard is not { } c) return;
@@ -176,13 +177,14 @@ public partial class MainWindow
     void ShowRgb(RgbState s)
     {
         // Listen bygges bare på nytt når noe er endret, så den ikke hopper mens man leser.
-        RgbWorking.Text = "";
-        if (_rgbState is { } old && RgbControl.Report(old) == RgbControl.Report(s)) return;
+        if (!_settingUp && DateTime.UtcNow >= _keepText) RgbWorking.Text = "";
+        if (_rgbState is { } old && RgbControl.Report(old) == RgbControl.Report(s) && old.Autostart == s.Autostart) return;
         _rgbState = s;
         _picker.Hide(); // rutene lages på nytt
         int ok = s.Devices.Count(d => d.Ok);
         RgbCount.Text = s.Devices.Count == 0 ? "Fant ingen lys å styre ennå" : ok == 1 ? "1 enhet kan styres" : $"{ok} enheter kan styres";
 
+        ShowAutostart(s.Autostart);
         RgbNotes.Children.Clear();
         foreach (var n in s.Notes)
         {
@@ -218,6 +220,49 @@ public partial class MainWindow
         RgbHardware.Text = s.Hardware.Count == 0 ? "Fant ingen kjente merker" : string.Join("\n", s.Hardware);
     }
 
+    const string Detecting = "OpenRGB starter og leter etter utstyr. Det kan ta et halvt minutt.";
+    bool _showingAutostart, _settingUp;
+    DateTime _keepText; // svaret på et trykk skal rekke å bli lest før neste sjekk fjerner det
+
+    void ShowAutostart(bool? on)
+    {
+        _showingAutostart = true;
+        RgbAutostart.IsVisible = on is not null;
+        RgbAutostart.IsChecked = on == true;
+        _showingAutostart = false;
+    }
+
+    /// <summary>Installerer også OpenRGB hvis det mangler.</summary>
+    async Task SetAutostart(bool on)
+    {
+        if (Program.Demo || _settingUp) return;
+        _settingUp = true;
+        RgbAutostart.IsEnabled = false;
+        try
+        {
+            RgbWorking.Text = on ? "Setter opp OpenRGB. Svar ja når Windows spør, og vent litt …" : "Slår av …";
+            var result = on ? await RgbSetup.Install(_stop.Token) : await RgbSetup.RemoveAutostart(_stop.Token);
+            RgbWorking.Text = result switch
+            {
+                RgbSetup.Result.Ok => on ? Detecting : "OpenRGB starter ikke lenger sammen med Windows.",
+                RgbSetup.Result.Cancelled => "Avbrutt. Ingenting er endret.",
+                RgbSetup.Result.Download => "Nedlastingen virket ikke. Prøv igjen senere.",
+                RgbSetup.Result.OtherInstall => "OpenRGB er installert et annet sted fra før, så Sysblikk rører det ikke. Åpne det selv.",
+                RgbSetup.Result.Autostart => "Fikk ikke endret oppstarten i Windows.",
+                RgbSetup.Result.NoDriver => "OpenRGB er klart, men driveren PawnIO ble ikke installert. Minne og noen hovedkort blir ikke funnet uten den.",
+                _ => "OpenRGB ble ikke installert. Prøv igjen, eller hent det fra openrgb.org.",
+            };
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            _settingUp = false;
+            _keepText = DateTime.UtcNow.AddSeconds(20);
+            RgbAutostart.IsEnabled = true;
+            ShowAutostart(_rgbState?.Autostart is null ? null : RgbSetup.Autostart);
+        }
+    }
+
     async Task RunRgb(RgbAction action, Button b)
     {
         b.IsEnabled = false;
@@ -229,13 +274,27 @@ public partial class MainWindow
                     RgbWorking.Text = "Henter …";
                     await RgbIcue.Download(_stop.Token);
                     break;
+                case RgbAction.StartIcue when RgbScan.Read().IcueExe is { } icue:
+                    Process.Start(new ProcessStartInfo(icue) { UseShellExecute = true })?.Dispose();
+                    RgbWorking.Text = "iCUE starter …";
+                    break;
+                case RgbAction.SetUp:
+                    if (RgbScan.Read().IcueRunning && !RgbIcue.HasFile && !RgbScan.IsInstalled("OpenRGB"))
+                    {
+                        RgbWorking.Text = "Henter filen fra Corsair …";
+                        await RgbIcue.Download(_stop.Token);
+                    }
+                    await SetAutostart(true);
+                    break;
+                case RgbAction.StartOpenRgb when RgbSetup.StartFromTask():
+                    RgbWorking.Text = Detecting;
+                    _keepText = DateTime.UtcNow.AddSeconds(20);
+                    break;
                 case RgbAction.StartOpenRgb when RgbScan.Read().OpenRgbExe is { } exe:
                     // Hovedkort og minne kan bare nås som administrator, så Windows spør om lov.
                     Process.Start(new ProcessStartInfo(exe, "--server --startminimized") { UseShellExecute = true, Verb = "runas" })?.Dispose();
-                    RgbWorking.Text = "OpenRGB starter og leter etter utstyr. Det kan ta et halvt minutt.";
-                    break;
-                case RgbAction.GetOpenRgb:
-                    Process.Start(new ProcessStartInfo("https://openrgb.org/releases.html") { UseShellExecute = true })?.Dispose();
+                    RgbWorking.Text = Detecting;
+                    _keepText = DateTime.UtcNow.AddSeconds(20);
                     break;
             }
             _rgb?.Rescan();

@@ -210,6 +210,11 @@ Section "un.${NAME}" UnMain
   RMDir /r "$LOCALAPPDATA\${SETTINGS}\oppdatering" ; nedlastede oppdateringer
   RMDir /r "$LOCALAPPDATA\${SETTINGS}\icue" ; filen brukeren hentet fra Corsair
   RMDir "$LOCALAPPDATA\${SETTINGS}"
+  ; Oppgaven som starter OpenRGB for Sysblikk (se RgbSetup.cs). Selve OpenRGB blir igjen, andre programmer kan bruke det.
+  ${DisableX64FSRedirection}
+  nsExec::Exec '"$SYSDIR\schtasks.exe" /Delete /TN "Sysblikk OpenRGB" /F'
+  Pop $0
+  ${EnableX64FSRedirection}
   Delete "$SMPROGRAMS\${NAME}.lnk"
   Delete "$DESKTOP\${NAME}.lnk"
   DeleteRegKey HKCU "${UNINST}"
