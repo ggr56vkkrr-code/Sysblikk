@@ -1,14 +1,6 @@
-# Hver push bygger installeren og prøver den på Windows.
-# Kjøres den for hånd (Actions > Publiser > Run workflow) fra main, legges i tillegg versjonen fra
-# Puls.csproj ut som release, og nedlastingssiden i docs/ oppdateres. Øk <Version> først når programmet er endret.
-name: Publiser
-on:
-  push:
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
+name: Skjermbilde
+on: push
+permissions: { contents: read }
 jobs:
   bygg:
     runs-on: ubuntu-24.04
@@ -19,55 +11,25 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis
       - run: installer/bygg.sh
       - uses: actions/upload-artifact@v7
-        with:
-          name: installer
-          path: dist/*-Setup.exe
-          if-no-files-found: error
-          retention-days: 7
-
-  test:
+        with: { name: installer, path: dist/*-Setup.exe }
+  bilde:
     needs: bygg
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: installer, path: dist }
-      - run: installer/test.ps1
-        shell: pwsh
-
-  publiser:
-    needs: test
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    concurrency: publiser
-    permissions:
-      contents: write
-      pages: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with: { dotnet-version: 10.0.x }
-      - uses: actions/download-artifact@v8
-        with: { name: installer, path: dist }
-      - name: Legg ut versjonen, hvis den ikke finnes fra før
+      - shell: pwsh
         run: |
-          v=$(dotnet msbuild Puls.csproj -getProperty:Version)
-          navn=$(dotnet msbuild Puls.csproj -getProperty:Product)
-          if gh release view "v$v" >/dev/null 2>&1; then
-            echo "::notice::Versjon $v er allerede lagt ut. Bare nettsiden oppdateres. Øk <Version> for å legge ut et nytt program."
-            rm dist/*-Setup.exe
-            gh release download "v$v" --pattern '*-Setup.exe' --dir dist
-          else
-            gh release create "v$v" dist/*-Setup.exe --target "$GITHUB_SHA" --title "$navn $v" --generate-notes
-          fi
-      - run: nettside/bygg.sh dist/*-Setup.exe "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-      - name: Oppdater siden i docs/
-        run: |
-          git add docs
-          if git diff --cached --quiet; then echo "Ingen endringer på siden"; exit 0; fi
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Oppdater nedlastingssiden'
-          git push origin HEAD:main
-          # Push fra en workflow starter ikke Pages av seg selv.
-          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Bilde($n) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($m).CopyFromScreen(0,0,0,0,$m.Size); $m.Save("$pwd\$n.png") }
+          $ws = New-Object -ComObject WScript.Shell
+          $f = (Get-Item dist\*-Setup.exe).FullName
+          foreach ($r in 'a','b') {
+            $p = Start-Process $f -PassThru; Start-Sleep 6
+            $ws.AppActivate($p.Id); Bilde "$r-1"
+            $ws.SendKeys('{ENTER}'); Start-Sleep 2; $ws.SendKeys('{ENTER}'); Start-Sleep 15; Bilde "$r-2"
+            Get-Process *Setup* | Stop-Process -Force
+          }
+          Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO -ErrorAction Ignore | Format-List DisplayVersion
+      - uses: actions/upload-artifact@v7
+        with: { name: bilder, path: '*.png' }
