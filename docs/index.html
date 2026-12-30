@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sysblikk for Windows</title>
+<meta name="description" content="Sysblikk viser prosessor, skjermkort, minne, disk og nettverk i ett vindu. Last ned for Windows 10 og 11.">
+<meta property="og:title" content="Sysblikk for Windows">
+<meta property="og:description" content="Se hvordan PC-en har det, sekund for sekund.">
+<link rel="icon" href="ikon.png">
+<style>
+@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#191919,#efefef);--ink2:light-dark(#595959,#a8a8a8);
+--line:light-dark(#dedede,#303030);--link:light-dark(#1760b5,#6fb1f7);
+--felt:light-dark(#1a66bd,#0f3f78);--felt2:light-dark(#124d92,#0a2d57)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+img{display:block;max-width:100%;height:auto}
+a{color:var(--link)}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+h1,h2,h3,p,ol,dl,dd{margin:0}
+h1,h2{line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(36px,5.2vw,52px);font-weight:700}
+h2{font-size:clamp(28px,3.6vw,38px);font-weight:700}
+h3{font-size:18px;font-weight:650}
+.felt{padding-inline:max(5vw,20px)}
+.inn{max-width:1160px;margin:auto}
+.topp{background:var(--felt);color:#fff;padding-bottom:0}
+.topp a{color:#fff}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;padding-block:14px}
+nav a{text-decoration:none;line-height:44px}
+nav a:hover{text-decoration:underline}
+nav .merke{display:flex;align-items:center;gap:10px;font-weight:650;font-size:19px;margin-right:auto}
+.merke img{width:30px;border-radius:7px;box-shadow:0 0 0 1.5px #ffffff59}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,64px);align-items:center;padding-block:clamp(28px,5vw,64px) clamp(40px,6vw,80px)}
+.hero p{font-size:19px;margin-top:18px;max-width:34em}
+.hero a.knapp{display:inline-block;margin-top:28px;background:#fff;color:#124d92;font-weight:650;font-size:18px;text-decoration:none;padding:15px 26px;border-radius:12px}
+a.knapp:hover{background:#e4effb}
+.hero .fakta{font-size:15px;margin-top:14px;color:#e4effb}
+.vindu{border-radius:12px;box-shadow:0 24px 50px #0006;width:100%}
+.del{padding-block:clamp(48px,7vw,96px)}
+.to{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(32px,6vw,88px);align-items:center}
+dl{margin-top:28px}
+dl div{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:4px 20px;padding:13px 0;border-top:1px solid var(--line)}
+dt{font-weight:650}dd{color:var(--ink2)}
+.smale{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.smale img{border-radius:10px;box-shadow:0 12px 28px #0003;width:100%}
+.smale img+img{margin-top:44px}
+.tekst{margin-top:20px;max-width:62ch;color:var(--ink2)}
+.steg{background:var(--felt2);color:#fff}
+.steg ol{list-style:none;padding:0;margin-top:36px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,56px)}
+.steg p{margin-top:8px;color:#dbe8f6}
+.steg .merk{margin-top:40px;border-top:1px solid #ffffff40;padding-top:24px;max-width:72ch}
+.steg code{display:block;margin-top:8px;font:14px/1.5 Consolas,ui-monospace,monospace;overflow-wrap:anywhere;color:#fff}
+.svar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px clamp(32px,6vw,88px);margin-top:36px}
+.svar p{margin-top:8px;color:var(--ink2)}
+footer{border-top:1px solid var(--line);padding-block:24px;font-size:15px;color:var(--ink2)}
+footer .inn{display:flex;flex-wrap:wrap;gap:8px 28px}
+@media(max-width:820px){.hero,.to,.steg ol,.svar{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){dl div{grid-template-columns:minmax(0,1fr)}nav{gap:0 20px}nav .merke{width:100%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="felt topp"><div class="inn">
+  <nav aria-label="Hovedmeny">
+    <a class="merke" href="./"><img src="ikon.png" alt="" width="64" height="64">Sysblikk</a>
+    <a href="#installer">Installering</a><a href="#svar">Spørsmål</a><a href="https://github.com/ggr56vkkrr-code/Sysblikk">Kildekode</a>
+  </nav>
+  <div class="hero">
+    <div>
+      <h1>Se hvordan PC-en har det</h1>
+      <p>Sysblikk samler prosessor, skjermkort, minne, disk og nettverk i ett vindu og oppdaterer tallene hvert sekund.</p>
+      <a class="knapp" href="https://github.com/ggr56vkkrr-code/Sysblikk/releases/latest/download/Sysblikk-Setup.exe">Last ned for Windows</a>
+      <p class="fakta">Versjon 1.3.0, 45 MB. For Windows 10 og 11, 64-bit.</p>
+    </div>
+    <picture>
+      <source srcset="skjerm-mork.webp" media="(prefers-color-scheme:dark)">
+      <img class="vindu" src="skjerm-lys.webp" width="1720" height="1080" alt="Programvinduet med kort for prosessor, skjermkort, minne, disk, nettverk og programmene som krever mest. Tallene er eksempler.">
+    </picture>
+  </div>
+</div></header>
+
+<main>
+<section class="felt del"><div class="inn to">
+  <div>
+    <h2>Det viktigste, uten å lete</h2>
+    <dl>
+      <div><dt>Prosessor</dt><dd>Belastning det siste minuttet, klokkefart, strømbruk og temperatur</dd></div>
+      <div><dt>Skjermkort</dt><dd>Belastning, temperatur, videominne og vifte</dd></div>
+      <div><dt>Minne og disk</dt><dd>Hvor mye som er i bruk, og hvor mye plass som er igjen på Windows-disken</dd></div>
+      <div><dt>Nettverk</dt><dd>Fart ned og opp akkurat nå</dd></div>
+      <div><dt>Krever mest</dt><dd>De tre programmene som bruker mest prosessorkraft</dd></div>
+    </dl>
+    <p class="tekst">Dra kortene dit du vil ha dem, skjul dem du ikke trenger, og velg tema og farge. Gjør vinduet smalt, så legger kortene seg i en søyle du kan ha langs skjermkanten.</p>
+  </div>
+  <div class="smale">
+    <img src="smal-midnatt.webp" width="600" height="1240" loading="lazy" alt="Smalt vindu i det mørkeblå temaet Midnatt med lilla grafer">
+    <img src="smal-sand.webp" width="600" height="1240" loading="lazy" alt="Smalt vindu i det lyse temaet Sand med oransje grafer">
+  </div>
+</div></section>
+
+<section class="felt del steg" id="installer"><div class="inn">
+  <h2>Slik installerer du</h2>
+  <ol>
+    <li><h3>1. Last ned</h3><p>Trykk på knappen øverst. Du får filen Sysblikk-Setup.exe.</p></li>
+    <li><h3>2. Åpne filen</h3><p>Windows kan vise «Windows beskyttet PC-en», fordi installeren ikke er signert. Velg «Mer informasjon» og så «Kjør likevel».</p></li>
+    <li><h3>3. Følg veiviseren</h3><p>Programmet installeres bare for deg, så du trenger ikke være administrator. Det ligger i Start-menyen etterpå.</p></li>
+  </ol>
+  <div class="merk"><h3>Vil du kontrollere filen først?</h3><p>Kjør <b>Get-FileHash Sysblikk-Setup.exe</b> i PowerShell. Svaret skal være:</p><code>24D0C206B0BD5966D4EDF14147FFB6FB51BEF7A8547D90DBF39F1DBD42C268A6</code></div>
+</div></section>
+
+<section class="felt del" id="svar"><div class="inn">
+  <h2>Spørsmål og svar</h2>
+  <div class="svar">
+    <div><h3>Hvorfor ser jeg ikke prosessortemperaturen?</h3><p>Windows gir ikke vanlige programmer tilgang til den. Installer driveren <a href="https://pawnio.eu">PawnIO</a>, så ber Sysblikk om administrator ved oppstart og viser temperatur, klokkefart og strømbruk. Resten virker uten.</p></div>
+    <div><h3>Sender programmet noe fra PC-en?</h3><p>Nei. Målingene vises bare i vinduet, og innstillingene lagres i en fil på din egen PC.</p></div>
+    <div><h3>Hvordan oppdaterer jeg?</h3><p>Last ned den nyeste installeren herfra og kjør den. Innstillingene dine blir med videre.</p></div>
+    <div><h3>Hvordan fjerner jeg det?</h3><p>Finn Sysblikk under Apper i Windows-innstillingene og velg Avinstaller. Du kan velge om innstillingene også skal slettes.</p></div>
+  </div>
+</div></section>
+</main>
+
+<footer class="felt"><div class="inn"><span>Sysblikk 1.3.0</span><a href="https://github.com/ggr56vkkrr-code/Sysblikk/releases">Alle versjoner</a><a href="https://github.com/ggr56vkkrr-code/Sysblikk/issues">Meld en feil</a><span>Skjermbildene viser eksempeltall.</span></div></footer>
+</body>
+</html>
