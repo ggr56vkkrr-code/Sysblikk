@@ -97,7 +97,7 @@ public partial class MainWindow : Window
         if (c?.ClockMhz is { } mhz) parts.Add($"{mhz / 1000:0.0} GHz");
         if (c?.Watt is { } w) parts.Add($"{w:0} W");
         if (c?.VramUsedMb is { } v) parts.Add(c.VramTotalMb is { } vt ? $"{v / 1024:0.0} av {vt / 1024:0} GB videominne" : $"{v / 1024:0.0} GB videominne");
-        if (c?.FanRpm is { } rpm) parts.Add($"vifte {rpm:0} o/min");
+        if (c?.FanRpm is { } rpm) parts.Add($"vifte\u00a0{rpm:0}\u00a0o/\u2060min");
         t.Text = string.Join("  ·  ", parts);
         t.IsVisible = _set.Details && parts.Count > 0;
     }
