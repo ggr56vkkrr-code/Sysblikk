@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using System.Security;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -108,8 +107,13 @@ public static class RgbSetup
 
     static bool IsDownload(Exception e) => e is HttpRequestException or InvalidDataException or OperationCanceledException;
 
-    [MethodImpl(MethodImplOptions.NoInlining)] // sensorbiblioteket finnes bare på Windows
-    static bool HasDriver() => WindowsSensors.HasDriver;
+    /// <summary>Leses fra registeret hver gang. Sensorbiblioteket husker det første svaret, og ser ikke en driver som nettopp er installert.</summary>
+    static bool HasDriver() => OperatingSystem.IsWindows() && new[] { RegistryView.Registry64, RegistryView.Registry32 }.Any(view =>
+    {
+        using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+        using var key = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO");
+        return key is not null;
+    });
 
     static bool IsRunning()
     {

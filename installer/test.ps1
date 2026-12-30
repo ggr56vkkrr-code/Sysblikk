@@ -92,8 +92,8 @@ Sjekk ($p.ExitCode -eq 0) 'oppdatering oppå gammel versjon'
 
 # OpenRGB tok med PawnIO. Fjern den, så installeren også får prøvd seg.
 Get-Process OpenRGB -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 1
-Start-Process (Join-Path (Get-ItemProperty $pawnio).InstallLocation 'PawnIO_setup.exe') '-uninstall -silent' -Wait -ErrorAction Continue
-if (Test-Path $pawnio) { Write-Host (Get-ItemProperty $pawnio | Out-String) }
+Write-Host (Get-ItemProperty $pawnio | Out-String)
+cmd /c (Get-ItemProperty $pawnio).QuietUninstallString
 Sjekk (-not (Test-Path $pawnio)) 'PawnIO er fjernet før neste prøve'
 $p = Start-Process $setup '/S /PAWNIO' -Wait -PassThru
 Sjekk ($p.ExitCode -eq 0 -and (Test-Path $pawnio)) "PawnIO installeres: $((Get-ItemProperty $pawnio -ErrorAction Ignore).DisplayVersion)"
