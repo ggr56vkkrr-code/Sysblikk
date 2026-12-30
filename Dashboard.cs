@@ -175,24 +175,43 @@ public class Dashboard : Panel
     }
 }
 
-/// <summary>Skalerer innholdet i et kort, så det alltid får plass i små kort og blir lettere å lese i store.</summary>
+/// <summary>Et oppsett av innholdet i et kort. Bredde og høyde er den minste plassen det trenger uten å skaleres ned.</summary>
+public sealed record CardShape(double Width, double Height, Action Place)
+{
+    public double Fit(Size s) => Math.Min(s.Width / Width, s.Height / Height);
+}
+
+/// <summary>Velger oppsettet som passer best til formen på kortet, og skalerer det så det fyller kortet.</summary>
 public class FitBox : Decorator
 {
     public static readonly StyledProperty<double> TextScaleProperty = AvaloniaProperty.Register<FitBox, double>(nameof(TextScale), 1);
     public double TextScale { get => GetValue(TextScaleProperty); set => SetValue(TextScaleProperty, value); }
-    /// <summary>Den minste størrelsen innholdet får plass i uten å skaleres ned.</summary>
-    public Size Natural { get; set; }
+    /// <summary>Hvor mye av plassen innholdet bruker i store kort ved vanlig tekststørrelse. Resten blir luft eller graf.</summary>
+    public double Fill { get; set; } = 0.88;
+
+    CardShape[] _shapes = [];
+    CardShape? _current;
+    public CardShape[] Shapes
+    {
+        get => _shapes;
+        set { _shapes = value; _current = null; InvalidateMeasure(); }
+    }
 
     static FitBox() => AffectsMeasure<FitBox>(TextScaleProperty);
 
     double ScaleFor(Size s)
     {
-        double fit = Math.Min(s.Width / Natural.Width, s.Height / Natural.Height);
-        return Math.Clamp(Math.Min(fit, TextScale * Math.Clamp(fit / 1.5, 1, 3)), 0.1, 5);
+        double fit = _current?.Fit(s) ?? 1;
+        return Math.Clamp(Math.Min(fit, TextScale * Math.Max(1, fit * Fill)), 0.1, 8);
     }
 
     protected override Size MeasureOverride(Size s)
     {
+        if (_shapes.MaxBy(x => x.Fit(s)) is { } best && best != _current)
+        {
+            _current = best;
+            best.Place();
+        }
         Child?.Measure(s / ScaleFor(s));
         return default; // kortet bestemmer størrelsen, ikke innholdet
     }

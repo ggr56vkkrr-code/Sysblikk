@@ -141,6 +141,7 @@ public partial class MainWindow
         ShowBar(!_set.HideBar);
         Body.Margin = new Thickness(0, _set.HideBar ? 0 : TopBar.Height, 0, 0);
         CpuLine.IsVisible = GpuLine.IsVisible = _set.Graphs;
+        ShapeCards();
         _wantApps = !_set.Hidden.Contains("apps");
         Board.Cells = CurrentCells();
         if (_last is { } s) { ShowDetails(CpuDetails, s.Cpu); ShowDetails(GpuDetails, s.Gpu); }
