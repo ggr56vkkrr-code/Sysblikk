@@ -30,6 +30,12 @@ public partial class MainWindow
             Swatches.Children.Add(b);
         }
         FillSettings();
+        Board.PointerWheelChanged += (_, e) =>
+        {
+            if (!e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control) || Board.CardAt(e.GetPosition(Board)) is not { } id) return;
+            if (e.Delta.Y != 0) StepCardScale(id, Math.Sign(e.Delta.Y));
+            e.Handled = true;
+        };
         foreach (var (key, preset) in CardLayout.Presets)
         {
             var b = new Button { Content = preset.Label, FontSize = 12, Margin = new Thickness(0, 0, 6, 6) };
@@ -92,6 +98,23 @@ public partial class MainWindow
         _loading = false;
     }
 
+    readonly Dictionary<string, Button> _sizeButtons = [];
+    Dictionary<string, FitBox> Fits => new()
+        { ["cpu"] = CpuFit, ["gpu"] = GpuFit, ["ram"] = RamFit, ["disk"] = DiskFit, ["net"] = NetFit, ["apps"] = AppsFit };
+
+    double CardScale(string id) => _set.CardScale.GetValueOrDefault(id, 1);
+
+    void StepCardScale(string id, int steps)
+    {
+        if (steps > 0 && Fits[id].IsFull && !_set.Hidden.Contains(id))
+        {
+            Status.Text = $"{CardNames[id]} er full. Gjør boksen større for å få større tekst.";
+            return;
+        }
+        double k = Math.Clamp(Math.Round(CardScale(id) + 0.1 * steps, 1), Settings.MinCardScale, Settings.MaxCardScale);
+        Change(() => { if (k == 1) _set.CardScale.Remove(id); else _set.CardScale[id] = k; });
+    }
+
     void FillCardList()
     {
         CardList.Children.Clear();
@@ -105,7 +128,21 @@ public partial class MainWindow
                 if (show.IsChecked != true) _set.Hidden.Add(id);
                 if (!_set.AutoLayout) _set.Store(show.IsChecked == true ? CardLayout.Show(before, id, _set.Cells[id]) : CardLayout.Hide(before, id));
             });
-            CardList.Children.Add(show);
+            var size = new Button { Classes = { "icon" }, MinWidth = 52, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+            var smaller = new Button { Classes = { "icon" }, Content = "A−" };
+            var larger = new Button { Classes = { "icon" }, Content = "A+" };
+            smaller.Click += (_, _) => StepCardScale(id, -1);
+            larger.Click += (_, _) => StepCardScale(id, 1);
+            size.Click += (_, _) => Change(() => _set.CardScale.Remove(id));
+            foreach (var (b, tip) in new[] { (smaller, "Mindre tekst"), (size, "Vanlig tekststørrelse"), (larger, "Større tekst") })
+            {
+                ToolTip.SetTip(b, tip);
+                AutomationProperties.SetName(b, $"{tip}: {CardNames[id]}");
+            }
+            _sizeButtons[id] = size;
+            var row = new Grid { ColumnDefinitions = new("*,Auto,Auto,Auto"), Children = { show, smaller, size, larger } };
+            for (int i = 0; i < row.Children.Count; i++) Grid.SetColumn(row.Children[i], i);
+            CardList.Children.Add(row);
         }
     }
 
@@ -158,6 +195,11 @@ public partial class MainWindow
         Body.Margin = new Thickness(0, _set.HideBar ? 0 : TopBar.Height, 0, 0);
         CpuLine.IsVisible = GpuLine.IsVisible = _set.Graphs;
         ShapeCards();
+        foreach (var (id, fit) in Fits)
+        {
+            fit.CardScale = CardScale(id);
+            _sizeButtons[id].Content = $"{CardScale(id) * 100:0} %";
+        }
         _wantApps = !_set.Hidden.Contains("apps");
         Board.Cells = CurrentCells();
         if (_last is { } s) { ShowDetails(CpuDetails, s.Cpu); ShowDetails(GpuDetails, s.Gpu); }
