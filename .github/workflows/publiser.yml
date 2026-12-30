@@ -1,0 +1,73 @@
+# Hver push bygger installeren og prøver den på Windows.
+# Kjøres den for hånd (Actions > Publiser > Run workflow) fra main, legges i tillegg versjonen fra
+# Puls.csproj ut som release, og nedlastingssiden oppdateres. Øk <Version> først når programmet er endret.
+name: Publiser
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bygg:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+      - run: installer/bygg.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          path: dist/*-Setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  test:
+    needs: bygg
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: installer, path: dist }
+      - run: installer/test.ps1
+        shell: pwsh
+
+  publiser:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    concurrency: publiser
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.side.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/download-artifact@v8
+        with: { name: installer, path: dist }
+      - name: Legg ut versjonen, hvis den ikke finnes fra før
+        run: |
+          v=$(dotnet msbuild Puls.csproj -getProperty:Version)
+          navn=$(dotnet msbuild Puls.csproj -getProperty:Product)
+          if gh release view "v$v" >/dev/null 2>&1; then
+            echo "::notice::Versjon $v er allerede lagt ut. Bare nettsiden oppdateres. Øk <Version> for å legge ut et nytt program."
+            rm dist/*-Setup.exe
+            gh release download "v$v" --pattern '*-Setup.exe' --dir dist
+          else
+            gh release create "v$v" dist/*-Setup.exe --target "$GITHUB_SHA" --title "$navn $v" --generate-notes
+          fi
+      - run: nettside/bygg.sh dist/*-Setup.exe "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: dist/nettside }
+      - id: side
+        uses: actions/deploy-pages@v5

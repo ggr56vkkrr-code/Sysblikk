@@ -12,3 +12,9 @@ Enkel hardware-monitor for Windows: prosessor, skjermkort, minne, disk og nettve
 - Er PawnIO installert, ber Sysblikk om administrator ved oppstart. Kan slås av under «Tilpass».
 - Klokkefart og strømbruk for prosessoren krever det samme som temperaturen.
 - Sensorer leses med LibreHardwareMonitorLib. GUI er laget med Avalonia.
+
+## Installer og nedlastingsside
+
+- `installer/bygg.sh` bygger programmet og `dist/Sysblikk-Setup.exe`. Navn og versjon hentes fra `Puls.csproj`.
+- Ny versjon: øk `<Version>` i `Puls.csproj`, legg endringen på `main`, og kjør Actions > Publiser > Run workflow.
+- Nedlastingssiden ligger i `nettside/`.
