@@ -26,6 +26,7 @@ public class Settings
     public double Width { get; set; } = 860;
     public double Height { get; set; } = 540;
 
+    // Mappa heter fortsatt Puls, slik at lagrede innstillinger overlever at programmet bytter navn.
     public static string FilePath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Puls", "settings.json");
 

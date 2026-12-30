@@ -28,7 +28,7 @@ public partial class MainWindow : Window
             _set.Save();
         };
         Closed += (_, _) => _stop.Cancel();
-        if (Program.Demo) Title = "Puls (demo med oppdiktede tall)";
+        if (Program.Demo) Title = $"{App.DisplayName} (demo med oppdiktede tall)";
     }
 
     async Task Loop()
@@ -72,7 +72,7 @@ public partial class MainWindow : Window
         CpuTempRow.IsVisible = CpuTempNote.IsVisible = cpuTemp;
         GpuTempBox.IsVisible = s.Gpu?.Temp is not null;
         if (canFix) ToolTip.SetTip(TempHelp, WindowsSensors.HasDriver
-            ? "Starter Puls på nytt som administrator"
+            ? $"Starter {App.DisplayName} på nytt som administrator"
             : "Krever den gratis driveren PawnIO. Åpner nedlastingssiden pawnio.eu");
 
         Bar(Ram, RamBar, RamSub, s.RamUsed, s.RamTotal, $"{Gb(s.RamUsed)} av {Gb(s.RamTotal)} GB i bruk");
