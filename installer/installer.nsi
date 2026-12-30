@@ -208,6 +208,7 @@ Section "un.${NAME}" UnMain
   Delete "$INSTDIR\Avinstaller.exe"
   RMDir "$INSTDIR" ; bare hvis mappen er tom, så egne filer aldri slettes
   RMDir /r "$LOCALAPPDATA\${SETTINGS}\oppdatering" ; nedlastede oppdateringer
+  RMDir /r "$LOCALAPPDATA\${SETTINGS}\icue" ; filen brukeren hentet fra Corsair
   RMDir "$LOCALAPPDATA\${SETTINGS}"
   Delete "$SMPROGRAMS\${NAME}.lnk"
   Delete "$DESKTOP\${NAME}.lnk"

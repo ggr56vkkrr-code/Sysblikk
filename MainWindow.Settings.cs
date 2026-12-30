@@ -15,7 +15,7 @@ public partial class MainWindow
     };
 
     bool _loading;
-    double PanelWidth => Panel.IsVisible ? Panel.Width : 0;
+    double PanelWidth => Panel.IsVisible || RgbPanel.IsVisible ? Panel.Width : 0;
 
     void InitSettings()
     {
@@ -58,17 +58,19 @@ public partial class MainWindow
         AdminBox.IsCheckedChanged += (_, _) => Change(() => _set.AutoAdmin = AdminBox.IsChecked == true);
         UpdateBox.IsCheckedChanged += (_, _) => Change(() => _set.AutoUpdate = UpdateBox.IsChecked == true);
         Reset.Click += (_, _) => { _set = new Settings(); FillSettings(); Apply(); _set.Save(); };
-        OpenSettings.Click += (_, _) => TogglePanel(!Panel.IsVisible);
-        CloseSettings.Click += (_, _) => TogglePanel(false);
+        OpenSettings.Click += (_, _) => TogglePanel(Panel, !Panel.IsVisible);
+        CloseSettings.Click += (_, _) => TogglePanel(Panel, false);
         if (Application.Current!.PlatformSettings is { } ps) ps.ColorValuesChanged += (_, _) => Apply();
     }
 
     // Vinduet vokser med panelet, så kortene beholder plassen sin mens man ser endringene.
-    void TogglePanel(bool open)
+    void TogglePanel(Border panel, bool open)
     {
-        if (open == Panel.IsVisible) return;
-        Panel.IsVisible = open;
-        if (WindowState == WindowState.Normal) Width = Math.Max(MinWidth, Bounds.Width + (open ? Panel.Width : -Panel.Width));
+        double before = PanelWidth;
+        Panel.IsVisible = open && panel == Panel;
+        RgbPanel.IsVisible = open && panel == RgbPanel;
+        if (WindowState == WindowState.Normal && PanelWidth != before) Width = Math.Max(MinWidth, Bounds.Width + PanelWidth - before);
+        ApplyRgb(); // utstyret sjekkes bare mens panelet er åpent eller lysene er på
     }
 
     void Change(Action a)
@@ -95,6 +97,7 @@ public partial class MainWindow
         AdminBox.IsChecked = _set.AutoAdmin;
         UpdateBox.IsChecked = _set.AutoUpdate;
         FillCardList();
+        FillRgb();
         _loading = false;
     }
 
@@ -163,7 +166,7 @@ public partial class MainWindow
         Application.Current!.Resources["CardPadding"] = new Thickness(16 * k, 14 * k);
         Application.Current!.Resources["Radius"] = new CornerRadius(_set.Radius * k);
         Status.FontSize = 12 * k;
-        foreach (var b in new[] { OpenSettings, UpdateButton }) (b.FontSize, b.Padding) = (12 * k, new Thickness(8 * k, 4 * k));
+        foreach (var b in new[] { OpenSettings, OpenRgb, UpdateButton }) (b.FontSize, b.Padding) = (12 * k, new Thickness(8 * k, 4 * k));
     }
 
     void Apply()
@@ -200,6 +203,7 @@ public partial class MainWindow
             fit.CardScale = CardScale(id);
             _sizeButtons[id].Content = $"{CardScale(id) * 100:0} %";
         }
+        ApplyRgb();
         _wantApps = !_set.Hidden.Contains("apps");
         Board.Cells = CurrentCells();
         if (_last is { } s) { ShowDetails(CpuDetails, s.Cpu); ShowDetails(GpuDetails, s.Gpu); }

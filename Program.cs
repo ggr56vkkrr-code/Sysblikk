@@ -13,6 +13,12 @@ static class Program
     public static void Main(string[] args)
     {
         Demo = args.Contains("--demo");
+        // --rgb-rapport <fil> skriver hva som finnes av RGB-utstyr. Med --hent-icue hentes filen fra Corsair først.
+        if (Array.IndexOf(args, "--rgb-rapport") is >= 0 and var i && i + 1 < args.Length)
+        {
+            RgbControl.WriteReport(args[i + 1], args.Contains("--hent-icue"));
+            return;
+        }
         if (!Demo && Settings.Load().AutoUpdate && Updater.InstallPending()) return;
         // --no-elevate settes på den nye prosessen, slik at den aldri kan starte seg selv om igjen i ring.
         if (OperatingSystem.IsWindows() && !Demo && !args.Contains(NoElevate)

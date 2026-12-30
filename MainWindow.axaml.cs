@@ -22,6 +22,7 @@ public partial class MainWindow : Window
         InitBar();
         InitSettings();
         InitUpdate();
+        InitRgb();
         Apply();
         Opened += (_, _) => _ = Task.Run(Loop);
         Closing += (_, _) => SavePlacement();

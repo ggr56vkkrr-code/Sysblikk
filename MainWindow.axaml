@@ -36,6 +36,10 @@
     </Style>
     <Style Selector="RadioButton.swatch:checked /template/ Border#ring"><Setter Property="BorderBrush" Value="{DynamicResource Ink}"/></Style>
     <Style Selector="RadioButton.swatch:focus-visible /template/ Border#ring"><Setter Property="BorderBrush" Value="{DynamicResource Ink2}"/></Style>
+    <Style Selector="Button.color"><Setter Property="Width" Value="42"/><Setter Property="Height" Value="28"/><Setter Property="Margin" Value="0,0,8,8"/>
+      <Setter Property="CornerRadius" Value="6"/><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="{DynamicResource Ink2}"/></Style>
+    <Style Selector="Button.color:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{Binding $parent[Button].Background}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Ink}"/></Style>
     <Style Selector="Button.chrome"><Setter Property="Width" Value="46"/><Setter Property="VerticalAlignment" Value="Stretch"/><Setter Property="CornerRadius" Value="0"/>
       <Setter Property="Background" Value="Transparent"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Focusable" Value="False"/></Style>
     <Style Selector="Button.chrome Path"><Setter Property="Stroke" Value="{DynamicResource Ink}"/><Setter Property="StrokeThickness" Value="1"/></Style>
@@ -115,10 +119,11 @@
         </p:FitBox>
       </Border>
       </p:Dashboard>
-      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto">
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto">
         <TextBlock x:Name="Status" Classes="sub" VerticalAlignment="Center"/>
         <Button x:Name="UpdateButton" Grid.Column="1" Classes="icon" Content="Oppdater" Foreground="{DynamicResource Accent}" IsVisible="False"/>
-        <Button x:Name="OpenSettings" Grid.Column="2" Classes="icon" Content="Tilpass"/>
+        <Button x:Name="OpenRgb" Grid.Column="2" Classes="icon" Content="RGB-lys"/>
+        <Button x:Name="OpenSettings" Grid.Column="3" Classes="icon" Content="Tilpass"/>
       </Grid>
     </Grid>
 
@@ -158,6 +163,40 @@
             <CheckBox x:Name="UpdateBox" Content="Oppdater automatisk" ToolTip.Tip="Henter nye versjoner fra GitHub og installerer dem når programmet lukkes."/>
             <TextBlock x:Name="VersionText" Classes="sub"/>
             <Button x:Name="Reset" Content="Tilbakestill alt" Margin="0,16,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+
+    <Border x:Name="RgbPanel" Grid.Column="1" Width="290" IsVisible="False" Background="{DynamicResource Card}"
+            BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
+      <Grid RowDefinitions="Auto,*">
+        <Grid ColumnDefinitions="*,Auto" Margin="20,14,12,0">
+          <TextBlock Classes="label" Text="RGB-lys" VerticalAlignment="Center"/>
+          <Button x:Name="CloseRgb" Grid.Column="1" Classes="icon" Content="Ferdig"/>
+        </Grid>
+        <ScrollViewer Grid.Row="1">
+          <StackPanel Margin="20,8,20,20">
+            <CheckBox x:Name="RgbBox" Content="Sett én farge på alle lys"/>
+            <WrapPanel x:Name="RgbSwatches" Margin="0,8,-8,4"/>
+            <TextBlock Classes="section" Text="Farge"/>
+            <ColorSlider x:Name="RgbHue" ColorModel="Hsva" ColorComponent="Component1" AutomationProperties.Name="Farge på lysene"/>
+            <TextBlock Classes="section" Text="Styrke i fargen"/>
+            <ColorSlider x:Name="RgbSaturation" ColorModel="Hsva" ColorComponent="Component2" AutomationProperties.Name="Styrke i fargen"/>
+            <TextBlock Classes="section" Text="Lysstyrke"/>
+            <ColorSlider x:Name="RgbBrightness" ColorModel="Hsva" ColorComponent="Component3" AutomationProperties.Name="Lysstyrke"/>
+            <Border x:Name="RgbPreview" Height="12" Margin="0,14,0,0" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Line}"/>
+            <TextBlock Classes="section" Text="Funnet på denne PC-en"/>
+            <TextBlock x:Name="RgbCount" TextWrapping="Wrap" FontSize="13" Text="Sjekker …"/>
+            <TextBlock x:Name="RgbWorking" Classes="sub" TextWrapping="Wrap"/>
+            <StackPanel x:Name="RgbNotes" Spacing="12" Margin="0,8,0,0"/>
+            <StackPanel x:Name="RgbDevices" Spacing="10" Margin="0,14,0,0"/>
+            <TextBlock Classes="section" Text="Utstyr som kan ha lys"/>
+            <TextBlock x:Name="RgbHardware" Classes="sub" TextWrapping="Wrap"/>
+            <WrapPanel Margin="0,16,0,0">
+              <Button x:Name="RgbRescan" Content="Sjekk på nytt" FontSize="12" Margin="0,0,8,8"/>
+              <Button x:Name="RgbCopy" Content="Kopier rapport" FontSize="12" Margin="0,0,0,8"/>
+            </WrapPanel>
           </StackPanel>
         </ScrollViewer>
       </Grid>

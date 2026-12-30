@@ -21,6 +21,15 @@ Sjekk ((Test-Path $start) -and (Test-Path $skrivebord)) 'snarveier i Start-menye
 $reg = Get-ItemProperty $nokkel
 Sjekk ($reg.DisplayName -eq $app -and $reg.DisplayVersion -eq (Get-Item $exe).VersionInfo.ProductVersion.Split('+')[0]) "står i Windows som $($reg.DisplayName) $($reg.DisplayVersion)"
 
+# RGB-sjekken: leser utstyret på maskinen, henter filen fra Corsair og prøver å koble til (iCUE finnes ikke her).
+$rapport = "$env:RUNNER_TEMP\rgb.txt"
+$p = Start-Process $exe "--rgb-rapport `"$rapport`" --hent-icue" -Wait -PassThru
+$tekst = if (Test-Path $rapport) { Get-Content $rapport -Raw } else { '' }
+Write-Host $tekst
+Sjekk ($p.ExitCode -eq 0 -and $tekst -match '- Hovedkort: ') 'RGB-sjekken finner hovedkortet'
+Sjekk ($tekst -match 'krever gratisprogrammet OpenRGB') 'RGB-sjekken ser at OpenRGB mangler'
+Sjekk ($tekst -match 'Tilkobling til iCUE: Waiting') 'filen fra Corsair hentes, lastes og svarer'
+
 $kjorer = Start-Process $exe -PassThru
 for ($i = 0; $i -lt 30 -and $kjorer.MainWindowHandle -eq 0; $i++) { Start-Sleep 1; $kjorer.Refresh() }
 Sjekk (-not $kjorer.HasExited -and $kjorer.MainWindowHandle -ne 0) "vinduet åpnes: $($kjorer.MainWindowTitle)"
@@ -47,5 +56,6 @@ Start-Process "$mappe\Avinstaller.exe" '/S' -Wait
 for ($i = 0; $i -lt 20 -and (Test-Path $nokkel); $i++) { Start-Sleep 1 } # avinstalleren kjører videre fra en kopi
 Start-Sleep 1
 Sjekk (-not ((Test-Path $exe) -or (Test-Path $nokkel) -or (Test-Path $start) -or (Test-Path $skrivebord))) 'avinstalleringen fjerner alt'
+Sjekk (-not (Test-Path "$env:LOCALAPPDATA\Puls\icue")) 'filen fra Corsair er slettet'
 Sjekk ((Test-Path "$mappe\egen-fil.txt") -and (Test-Path "$env:APPDATA\Puls\settings.json")) 'egne filer og innstillinger blir igjen'
 Sjekk (Test-Path $pawnio) 'PawnIO blir igjen, andre programmer kan bruke den'

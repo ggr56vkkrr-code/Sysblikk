@@ -19,6 +19,9 @@ public class Settings
     public bool AutoAdmin { get; set; } = true;
     /// <summary>Hent nye versjoner fra GitHub og installer dem når programmet lukkes.</summary>
     public bool AutoUpdate { get; set; } = true;
+    /// <summary>La Sysblikk styre RGB-lysene. Av til brukeren velger en farge.</summary>
+    public bool RgbOn { get; set; }
+    public string RgbColor { get; set; } = "#ffffff";
     public bool Details { get; set; } = true;
     public bool Graphs { get; set; } = true;
     public bool Uptime { get; set; } = true;
@@ -56,6 +59,7 @@ public class Settings
         }
         if (!Themes.All.ContainsKey(Theme ?? "")) Theme = "system";
         if (!Themes.Accents.ContainsKey(Accent ?? "")) Accent = "blue";
+        if (!Avalonia.Media.Color.TryParse(RgbColor, out _)) RgbColor = "#ffffff";
         Radius = Math.Clamp(Radius, 0, 28);
         Scale = Math.Clamp(Scale, 0.8, 1.4);
         CardScale = (CardScale ?? []).Where(c => Cards.Contains(c.Key)).ToDictionary(c => c.Key, c => Math.Clamp(c.Value, MinCardScale, MaxCardScale));
