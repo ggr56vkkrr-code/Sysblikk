@@ -14,7 +14,7 @@ namespace Puls;
 /// </summary>
 public static class RgbSetup
 {
-    public enum Result { Ok, Cancelled, Download, Install, OtherInstall, Autostart, NoDriver }
+    public enum Result { Ok, Cancelled, Download, Install, OtherInstall, Autostart, NoDriver, Cleanup }
 
     public const string Argument = "--openrgb-oppsett";
     const string TaskName = "Sysblikk OpenRGB"; // står også i installer/installer.nsi
@@ -42,27 +42,27 @@ public static class RgbSetup
         File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "OpenRGB.lnk"));
 
     /// <summary>Installerer det som mangler, slår på oppstart og starter OpenRGB.</summary>
-    public static Task<Result> Install(CancellationToken stop) => Elevate("på", stop);
+    public static Task<Result> Install(CancellationToken stop) => Elevate(Argument, "på", stop);
 
     /// <summary>Oppgaven kan slettes av brukeren den gjelder for. Går ikke det, spør Windows om lov.</summary>
     public static async Task<Result> RemoveAutostart(CancellationToken stop)
     {
         await Task.Run(() => Tool("schtasks.exe", "/Delete", "/TN", TaskName, "/F"), stop);
         _autostart = null;
-        return Autostart ? await Elevate("av", stop) : Result.Ok;
+        return Autostart ? await Elevate(Argument, "av", stop) : Result.Ok;
     }
 
     /// <summary>Starter OpenRGB gjennom oppgaven, og da spør ikke Windows om lov.</summary>
     public static bool StartFromTask() => Autostart && Tool("schtasks.exe", "/Run", "/TN", TaskName) == 0;
 
-    static async Task<Result> Elevate(string what, CancellationToken stop)
+    public static async Task<Result> Elevate(string argument, string what, CancellationToken stop)
     {
         if (!OperatingSystem.IsWindows()) return Result.Install;
         try
         {
             // Svarer noen andre på spørsmålet med sin konto, skal oppgaven likevel gjelde for den som er logget på.
             using var me = WindowsIdentity.GetCurrent();
-            using var p = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"{Argument} {what} {me.User}") { UseShellExecute = true, Verb = "runas" });
+            using var p = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"{argument} {what} {me.User}") { UseShellExecute = true, Verb = "runas" });
             if (p is null) return Result.Install;
             await p.WaitForExitAsync(stop);
             return Enum.IsDefined((Result)p.ExitCode) ? (Result)p.ExitCode : Result.Install;
@@ -97,10 +97,33 @@ public static class RgbSetup
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException) { return (int)Result.Install; }
     }
 
+    /// <summary>Minne og noen hovedkort krever driveren, og at OpenRGB kjører som administrator. Kjøres som administrator.</summary>
+    public static Result RestartForMemory()
+    {
+        if (!File.Exists(OpenRgbExe)) return Result.Ok;
+        bool driver = HasDriver(), hadDriver = driver;
+        if (!driver) { Setup(PawnIo, "-install", "-silent"); driver = HasDriver(); }
+        if (IsRunning() && (RgbCleanup.IsElevated("OpenRGB") == false || driver != hadDriver))
+        {
+            Close("OpenRGB");
+            if (!StartFromTask()) Process.Start(new ProcessStartInfo(OpenRgbExe, "--server --startminimized") { UseShellExecute = false })?.Dispose();
+        }
+        return driver ? Result.Ok : Result.NoDriver;
+    }
+
+    /// <summary>Programmene legger seg ved klokka når vinduet lukkes, så de må avsluttes.</summary>
+    public static void Close(string process)
+    {
+        foreach (var p in Process.GetProcessesByName(process))
+            using (p)
+                try { p.Kill(); p.WaitForExit(5000); }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException) { }
+    }
+
     static bool IsDownload(Exception e) => e is HttpRequestException or InvalidDataException or OperationCanceledException;
 
     /// <summary>Leses fra registeret hver gang. Sensorbiblioteket husker det første svaret, og ser ikke en driver som nettopp er installert.</summary>
-    static bool HasDriver()
+    public static bool HasDriver()
     {
         if (!OperatingSystem.IsWindows()) return false;
         foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
@@ -189,7 +212,7 @@ public static class RgbSetup
         }) == 0;
     }
 
-    static int Tool(string name, params string[] arguments) =>
+    public static int Tool(string name, params string[] arguments) =>
         OperatingSystem.IsWindows() ? Run(Path.Combine(Environment.SystemDirectory, name), arguments) : -1;
 
     static int Run(string file, string[] arguments)

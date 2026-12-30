@@ -5,14 +5,14 @@ namespace Puls;
 
 /// <summary>Det som finnes av RGB-programmer og utstyr på akkurat denne PC-en. Leser bare fra Windows, og snakker ikke med utstyret.</summary>
 public record RgbPc(bool IcueRunning, bool IcueInstalled, bool OpenRgbRunning, bool OpenRgbInstalled, string? OpenRgbExe,
-    bool OpenRgbAutostart, bool OpenRgbOwnAutostart, string? IcueExe, bool SignalRgbRunning, IReadOnlyList<string> OthersRunning, IReadOnlyList<string> Hardware, bool HasCorsair);
+    bool OpenRgbAutostart, bool OpenRgbOwnAutostart, string? IcueExe, RgbCleanup.Found Cleanup, bool? OpenRgbElevated, bool HasDriver, bool SignalRgbRunning, IReadOnlyList<string> OthersRunning, IReadOnlyList<string> Hardware, bool HasCorsair);
 
 public static partial class RgbScan
 {
     /// <summary>Andre programmer som kan sette farge på det samme utstyret. Navnet er starten på navnet til prosessen.</summary>
     static readonly (string Process, string Name)[] Others =
     [
-        ("SignalRgbService", "Bakgrunnstjenesten til SignalRGB"), ("ArmouryCrate", "Armoury Crate"), ("LightingService", "ASUS Aura"), ("Razer Synapse", "Razer Synapse"), ("RazerAppEngine", "Razer Synapse"),
+        ("Razer Synapse", "Razer Synapse"), ("RazerAppEngine", "Razer Synapse"),
         ("lghub", "Logitech G HUB"), ("MSI Center", "MSI Center"), ("MysticLight", "MSI Mystic Light"), ("RGBFusion", "Gigabyte RGB Fusion"),
         ("NZXT CAM", "NZXT CAM"), ("SteelSeriesGG", "SteelSeries GG"), ("L-Connect", "Lian Li L-Connect"),
     ];
@@ -46,6 +46,7 @@ public static partial class RgbScan
             running.Contains("iCUE"), running.Contains("iCUE") || Has("iCUE"),
             running.Contains("OpenRGB"), running.Contains("OpenRGB") || File.Exists(openRgb) || Has("OpenRGB"), File.Exists(openRgb) ? openRgb : null,
             RgbSetup.Autostart, RgbSetup.OwnAutostart, IcueExe(),
+            RgbCleanup.Look(), RgbCleanup.IsElevated("OpenRGB"), RgbSetup.HasDriver(),
             running.Contains("SignalRgb"),
             Others.Where(o => running.Any(r => r.StartsWith(o.Process, StringComparison.OrdinalIgnoreCase))).Select(o => o.Name).Distinct().ToList(),
             [.. Board(), .. GraphicsCard(), .. usb.Select(m => $"USB-utstyr fra {m}")], usb.Contains("Corsair"));

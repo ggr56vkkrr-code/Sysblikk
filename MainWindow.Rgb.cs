@@ -263,6 +263,36 @@ public partial class MainWindow
         }
     }
 
+    async Task CleanUp(bool undo)
+    {
+        if (Program.Demo || _settingUp) return;
+        _settingUp = true;
+        try
+        {
+            RgbWorking.Text = "Rydder. Svar ja når Windows spør …";
+            var pc = await Task.Run(RgbScan.Read);
+            bool open = await Task.Run(() => undo ? !RgbOpenSettings.CorsairIsOff || RgbOpenSettings.CorsairOnAgain() : !pc.IcueRunning || !pc.OpenRgbRunning || RgbOpenSettings.CorsairOff());
+            bool admin = undo ? pc.Cleanup.CanUndo
+                : pc.SignalRgbRunning || pc.Cleanup is { AuraService: true } or { SignalService: true } or { SignalStartup: true }
+                  || (pc.OpenRgbExe is not null && (!pc.HasDriver || pc.OpenRgbElevated == false));
+            var result = admin ? await RgbCleanup.Run(undo, _stop.Token) : RgbSetup.Result.Ok;
+            RgbWorking.Text = result switch
+            {
+                RgbSetup.Result.Ok when !open => "OpenRGB svarte ikke, så letingen etter Corsair der er ikke endret. Resten er ordnet.",
+                RgbSetup.Result.Ok => undo ? "Det er slått på igjen." : "Ferdig. Sysblikk leter etter lysene på nytt, og det kan ta et halvt minutt.",
+                RgbSetup.Result.Cancelled => "Avbrutt. Andre programmer er ikke endret.",
+                RgbSetup.Result.NoDriver or RgbSetup.Result.Download => "Resten er ordnet, men driveren PawnIO ble ikke installert. Lys på minnet blir ikke funnet uten den.",
+                _ => "Fikk ikke ryddet alt. Prøv igjen.",
+            };
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            _settingUp = false;
+            _keepText = DateTime.UtcNow.AddSeconds(20);
+        }
+    }
+
     async Task RunRgb(RgbAction action, Button b)
     {
         b.IsEnabled = false;
@@ -277,6 +307,9 @@ public partial class MainWindow
                 case RgbAction.StartIcue when RgbScan.Read().IcueExe is { } icue:
                     Process.Start(new ProcessStartInfo(icue) { UseShellExecute = true })?.Dispose();
                     RgbWorking.Text = "iCUE starter …";
+                    break;
+                case RgbAction.CleanUp or RgbAction.UndoCleanUp:
+                    await CleanUp(action == RgbAction.UndoCleanUp);
                     break;
                 case RgbAction.SetUp:
                     if (RgbScan.Read().IcueRunning && !RgbIcue.HasFile && !RgbScan.IsInstalled("OpenRGB"))
@@ -297,7 +330,7 @@ public partial class MainWindow
                     _keepText = DateTime.UtcNow.AddSeconds(20);
                     break;
             }
-            _rgb?.Rescan();
+            _rgb?.Rescan(detect: action is RgbAction.CleanUp or RgbAction.UndoCleanUp);
         }
         catch (Win32Exception) { } // avbrutt i Windows-dialogen
         catch (OperationCanceledException) when (_stop.IsCancellationRequested) { }

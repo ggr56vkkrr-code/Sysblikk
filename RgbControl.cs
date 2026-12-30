@@ -1,6 +1,6 @@
 namespace Puls;
 
-public enum RgbAction { None, GetIcueFile, StartIcue, StartOpenRgb, SetUp }
+public enum RgbAction { None, GetIcueFile, StartIcue, StartOpenRgb, SetUp, CleanUp, UndoCleanUp }
 
 /// <summary>Et råd til brukeren. Warn betyr at noe hindrer lysene i å virke som de skal.</summary>
 public record RgbNote(string Text, bool Warn = false, RgbAction Action = RgbAction.None, string ActionText = "");
@@ -15,7 +15,7 @@ public record RgbColors(int? Common, IReadOnlyDictionary<string, int> Own)
     public bool Same(RgbColors o) => Common == o.Common && Own.Count == o.Own.Count && Own.All(c => o.Own.TryGetValue(c.Key, out int v) && v == c.Value);
 }
 /// <summary>Autostart er null når valget om å starte OpenRGB sammen med Windows ikke gjelder.</summary>
-public record RgbState(IReadOnlyList<RgbDevice> Devices, IReadOnlyList<RgbNote> Notes, IReadOnlyList<string> Hardware, bool? Autostart = null);
+public record RgbState(IReadOnlyList<RgbDevice> Devices, IReadOnlyList<RgbNote> Notes, IReadOnlyList<string> Hardware, bool? Autostart = null, string Details = "");
 
 /// <summary>
 /// Finner ut hva denne PC-en har, og setter farge på lysene, felles eller for hver del. For å unngå konflikt har hver enhet bare én vei:
@@ -175,18 +175,18 @@ public sealed class RgbControl(Action<RgbState> show)
 
         bool server = _open.Refresh(out bool reread);
         if (reread) _open.ForgetModes();
-        show(Describe(pc, icue, _corsair, server, _open.Devices));
+        show(Describe(pc, icue, _corsair, server, _open.Devices, server ? _open.Info : null));
         return fresh || reread;
     }
 
-    public static RgbState Describe(RgbPc pc, RgbIcue.Link? icue, IReadOnlyList<RgbIcue.Device> corsair, bool server, IReadOnlyList<OpenRGB.NET.Device> open)
+    public static RgbState Describe(RgbPc pc, RgbIcue.Link? icue, IReadOnlyList<RgbIcue.Device> corsair, bool server, IReadOnlyList<OpenRGB.NET.Device> open, RgbOpenSettings.Info? info = null)
     {
         var devices = corsair.Select((d, i) =>
         {
             string key = IcueKey(corsair, i);
             var parts = d.Parts.Select(p => new RgbPart($"{key}/{p.Key}", p.Name, p.Leds.Length, 0)).ToList();
             return new RgbDevice(key, Numbered(d.Name, corsair.Select(c => c.Name), key), "iCUE",
-                d.Leds.Length == 0 ? "ingen lys" : $"{d.Leds.Length} lys", d.Leds.Length > 0, parts.Count > 1 ? parts : null, d.Detail);
+                d.Leds.Length == 0 ? "har ingen lys å styre" : $"{d.Leds.Length} lys", d.Leds.Length > 0, parts.Count > 1 ? parts : null, d.Detail);
         }).ToList();
         for (int i = 0; i < open.Count; i++)
         {
@@ -206,8 +206,16 @@ public sealed class RgbControl(Action<RgbState> show)
         }
 
         var notes = new List<RgbNote>();
-        if (pc.SignalRgbRunning)
-            notes.Add(new("SignalRGB er åpent og styrer de samme lysene. Lukk det helt, også ved klokka, så tar Sysblikk over.", true));
+        bool corsairTwice = pc.IcueRunning && info?.Corsair.Count > 0 && open.Any(IsCorsair), ours = server && pc.OpenRgbExe is not null;
+        var fix = new List<string>();
+        if (pc.SignalRgbRunning) fix.Add("lukke SignalRGB, som styrer de samme lysene");
+        if (pc.Cleanup.SignalService || pc.Cleanup.SignalStartup) fix.Add("hindre at SignalRGB starter sammen med Windows");
+        if (pc.Cleanup.AuraService) fix.Add("slå av lystjenesten til Armoury Crate (vifter og andre innstillinger røres ikke)");
+        if (corsairTwice) fix.Add("la iCUE være alene om Corsair-utstyret, i stedet for at OpenRGB også leter etter det");
+        if (ours && !pc.HasDriver) fix.Add("installere driveren PawnIO, som trengs for lys på minne");
+        if (ours && pc.OpenRgbElevated == false) fix.Add("starte OpenRGB på nytt som administrator, så det når minnet");
+        if (fix.Count > 0)
+            notes.Add(new($"Noe kan forstyrre lysene. Sysblikk kan ordne det:\n• {string.Join("\n• ", fix)}\nIngen programmer blir avinstallert, og det som slås av, kan slås på igjen.", true, RgbAction.CleanUp, "Rydd opp"));
 
         // Mangler både OpenRGB og filen fra Corsair, ordnes begge med ett trykk.
         bool setUp = !server && pc is { OpenRgbRunning: false, OpenRgbInstalled: false }, both = setUp && icue == RgbIcue.Link.MissingFile;
@@ -245,7 +253,7 @@ public sealed class RgbControl(Action<RgbState> show)
             });
         else if (open.Count == 0)
             notes.Add(new("OpenRGB svarer, men har ikke funnet noe ennå. Hovedkort og minne krever at OpenRGB kjører som administrator."));
-        else if (pc.IcueRunning && open.Any(IsCorsair))
+        else if (info is null && pc.IcueRunning && open.Any(IsCorsair))
             notes.Add(new("OpenRGB leter også etter Corsair-utstyr. Slå av Corsair under «Supported Devices» i innstillingene i OpenRGB, så er det bare iCUE som snakker med det."));
 
         if (devices.Any(d => d.Parts?.Any(p => p is { MaxLeds: > 0, Leds: 0 }) == true))
@@ -253,7 +261,13 @@ public sealed class RgbControl(Action<RgbState> show)
 
         if (pc.OthersRunning.Count > 0)
             notes.Add(new($"{string.Join(", ", pc.OthersRunning)} kjører også. Blinker lysene eller bytter farge, slå av lysstyringen der."));
-        return new(devices, notes, pc.Hardware, pc.OpenRgbExe is null || (pc.OpenRgbOwnAutostart && !pc.OpenRgbAutostart) ? null : pc.OpenRgbAutostart);
+        if (pc.Cleanup.CanUndo || RgbOpenSettings.CorsairIsOff)
+            notes.Add(new("Sysblikk har slått av lysstyring i andre programmer. Skal du bruke dem igjen, kan du slå den på.", false, RgbAction.UndoCleanUp, "Slå på igjen"));
+
+        static string YesNo(bool? b) => b switch { true => "ja", false => "nei", _ => "vet ikke" };
+        string details = !server ? "" : $"OpenRGB som administrator: {YesNo(pc.OpenRgbElevated)}. PawnIO: {YesNo(pc.HasDriver)}. Kontakt med minne og kort: "
+            + (info is null ? "vet ikke" : info.Buses.Count == 0 ? "ingen" : string.Join(", ", info.Buses)) + ".";
+        return new(devices, notes, pc.Hardware, pc.OpenRgbExe is null || (pc.OpenRgbOwnAutostart && !pc.OpenRgbAutostart) ? null : pc.OpenRgbAutostart, details);
     }
 
     static string Kind(OpenRGB.NET.DeviceType type) => type switch
@@ -269,7 +283,7 @@ public sealed class RgbControl(Action<RgbState> show)
         "", $"Kan styres ({s.Devices.Count(d => d.Ok)}):", .. Lines(s.Devices.Where(d => d.Ok)),
         "", $"Funnet, men får ikke farge ({s.Devices.Count(d => !d.Ok)}):", .. Lines(s.Devices.Where(d => !d.Ok)),
         "", "Å gjøre og vite:", .. s.Notes.Select(n => $"- {n.Text}"),
-        "", "Funnet på PC-en:", .. s.Hardware.Select(h => $"- {h}"), "",
+        "", "Funnet på PC-en:", .. s.Hardware.Select(h => $"- {h}"), "", s.Details,
     ]);
 
     static IEnumerable<string> Lines(IEnumerable<RgbDevice> devices) =>

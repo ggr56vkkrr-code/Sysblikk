@@ -12,6 +12,8 @@ public sealed class RgbOpen : IDisposable
     volatile bool _changed;
 
     public Device[] Devices { get; private set; } = [];
+    /// <summary>null når OpenRGB er eldre enn 1.0.</summary>
+    public RgbOpenSettings.Info? Info { get; private set; }
 
     /// <summary>Kobler til hvis det trengs. fresh er true når listen er lest på nytt, og fargen derfor må settes igjen.</summary>
     public bool Refresh(out bool fresh)
@@ -32,6 +34,7 @@ public sealed class RgbOpen : IDisposable
             _changed = false;
             Devices = _client.GetAllControllerData();
             _count = Devices.Length;
+            Info = RgbOpenSettings.Read();
             fresh = true;
             return true;
         }
