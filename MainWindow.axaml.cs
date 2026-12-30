@@ -21,6 +21,7 @@ public partial class MainWindow : Window
         TempHelp.Click += (_, _) => FixCpuTemp();
         InitBar();
         InitSettings();
+        InitUpdate();
         Apply();
         Opened += (_, _) => _ = Task.Run(Loop);
         Closing += (_, _) => SavePlacement();
@@ -141,7 +142,9 @@ public partial class MainWindow : Window
         {
             if (!WindowsSensors.HasDriver) { Process.Start(new ProcessStartInfo("https://pawnio.eu") { UseShellExecute = true }); return; }
             SavePlacement(); // den nye prosessen leser innstillingene før denne er lukket
-            if (Program.Elevate()) Close();
+            if (!Program.Elevate()) return;
+            Updater.SkipOnExit = true; // den nye prosessen bruker exe-filen
+            Close();
         }
         catch (System.ComponentModel.Win32Exception) { } // avbrutt i Windows-dialogen
     }

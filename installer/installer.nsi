@@ -56,10 +56,16 @@ VIAddVersionKey "LegalCopyright" ""
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Norwegian"
 
+; Programmet kjører installeren med /S /UPDATE når det oppdaterer seg selv (se Updater.cs).
+; /RESTART starter programmet igjen etterpå, også hvis filene ikke lot seg skrive.
+Var Update
+Var Restart
+
 ; Windows låser exe-filen mens programmet kjører. Vi ber brukeren lukke det, i stedet for å drepe det:
 ; programmet lagrer innstillingene når vinduet lukkes.
 !macro WaitUntilClosed un
 Function ${un}WaitUntilClosed
+  StrCpy $1 0
   retry:
     IfFileExists "$INSTDIR\${APP}.exe" 0 free
     ClearErrors
@@ -68,6 +74,13 @@ Function ${un}WaitUntilClosed
     FileClose $0
     Goto free
   locked:
+    ; Ved automatisk oppdatering er programmet på vei ut. Vent i opptil 30 sekunder.
+    ${If} $Update == 1
+    ${AndIf} $1 < 60
+      IntOp $1 $1 + 1
+      Sleep 500
+      Goto retry
+    ${EndIf}
     MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "${NAME} kjører. Lukk programmet, og velg Prøv igjen." /SD IDCANCEL IDRETRY retry
     SetErrorLevel 2
     Quit
@@ -86,11 +99,37 @@ FunctionEnd
   SetRegView lastused
 !macroend
 
+Function RestartApp
+  ${If} $Restart == 1
+    Exec '"$INSTDIR\${APP}.exe"'
+  ${EndIf}
+FunctionEnd
+
+Function .onInstSuccess
+  Call RestartApp
+FunctionEnd
+
+Function .onInstFailed
+  Call RestartApp
+FunctionEnd
+
 Section "${NAME}" SecMain
   SectionIn RO
   Call WaitUntilClosed
   SetOutPath "$INSTDIR"
-  File "/oname=${APP}.exe" "${EXE}"
+  ; Pakk ut ved siden av først, så en full disk eller et avbrudd ikke ødelegger programmet som virker.
+  ClearErrors
+  File "/oname=${APP}.exe.ny" "${EXE}"
+  ${IfNot} ${Errors}
+    Delete "$INSTDIR\${APP}.exe"
+    Rename "$INSTDIR\${APP}.exe.ny" "$INSTDIR\${APP}.exe"
+  ${EndIf}
+  ${If} ${Errors}
+    Delete "$INSTDIR\${APP}.exe.ny"
+    MessageBox MB_OK|MB_ICONSTOP "Kunne ikke skrive ${APP}.exe. Lukk programmet og prøv igjen." /SD IDOK
+    SetErrorLevel 2
+    Abort
+  ${EndIf}
   WriteUninstaller "$INSTDIR\Avinstaller.exe"
   CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\${APP}.exe"
 
@@ -123,6 +162,7 @@ Section "PawnIO-driver (gir prosessortemperatur)" SecPawnIO
   ${EndIf}
 SectionEnd
 
+; Står etter seksjonene fordi den bruker ${SecDesktop} og ${SecPawnIO}.
 Function .onInit
   ${IfNot} ${RunningX64}
     MessageBox MB_OK|MB_ICONSTOP "${NAME} krever 64-biters Windows." /SD IDOK
@@ -143,6 +183,22 @@ Function .onInit
       SectionSetFlags ${SecPawnIO} 0
     ${EndIf}
   ${EndIf}
+
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE" $1
+  ${IfNot} ${Errors}
+    StrCpy $Update 1
+    ; Ikke legg tilbake en snarvei brukeren har slettet.
+    ${IfNot} ${FileExists} "$DESKTOP\${NAME}.lnk"
+      SectionSetFlags ${SecDesktop} 0
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $0 "/RESTART" $1
+  ${IfNot} ${Errors}
+    StrCpy $Restart 1
+  ${EndIf}
 FunctionEnd
 
 Section "un.${NAME}" UnMain
@@ -151,6 +207,8 @@ Section "un.${NAME}" UnMain
   Delete "$INSTDIR\${APP}.exe"
   Delete "$INSTDIR\Avinstaller.exe"
   RMDir "$INSTDIR" ; bare hvis mappen er tom, så egne filer aldri slettes
+  RMDir /r "$LOCALAPPDATA\${SETTINGS}\oppdatering" ; nedlastede oppdateringer
+  RMDir "$LOCALAPPDATA\${SETTINGS}"
   Delete "$SMPROGRAMS\${NAME}.lnk"
   Delete "$DESKTOP\${NAME}.lnk"
   DeleteRegKey HKCU "${UNINST}"

@@ -13,6 +13,8 @@ public class Settings
     public bool Topmost { get; set; }
     /// <summary>Be om administrator ved oppstart når PawnIO er installert, så prosessortemperaturen er der med en gang.</summary>
     public bool AutoAdmin { get; set; } = true;
+    /// <summary>Hent nye versjoner fra GitHub og installer dem når programmet lukkes.</summary>
+    public bool AutoUpdate { get; set; } = true;
     public bool Details { get; set; } = true;
     public bool Graphs { get; set; } = true;
     public bool Uptime { get; set; } = true;
