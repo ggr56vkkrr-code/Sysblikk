@@ -3,12 +3,13 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- AssemblyName er filnavnet (uten mellomrom), Product er navnet brukeren ser. Navnet står ellers bare i app.manifest og README.md. -->
     <AssemblyName>Sysblikk</AssemblyName>
     <Product>Sysblikk</Product>
     <AssemblyTitle>$(Product)</AssemblyTitle>
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
     <!-- Her ser programmet etter nye versjoner. -->
     <UpdateFeed>https://api.github.com/repos/ggr56vkkrr-code/Sysblikk/releases/latest</UpdateFeed>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -23,7 +24,9 @@
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.2.2" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <PackageReference Include="OpenRGB.NET" Version="3.1.1" />
   </ItemGroup>
 </Project>
