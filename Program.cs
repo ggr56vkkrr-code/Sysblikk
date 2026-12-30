@@ -1,0 +1,44 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using Avalonia;
+namespace Puls;
+
+static class Program
+{
+    /// <summary>--demo viser oppdiktede tall, kun for å se på utseendet.</summary>
+    public static bool Demo;
+
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        Demo = args.Contains("--demo");
+        // --no-elevate settes på den nye prosessen, slik at den aldri kan starte seg selv om igjen i ring.
+        if (OperatingSystem.IsWindows() && !Demo && !args.Contains(NoElevate)
+            && Settings.Load().AutoAdmin && NeedsAdmin() && Elevate()) return;
+        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    const string NoElevate = "--no-elevate";
+
+    [MethodImpl(MethodImplOptions.NoInlining)] // sensorbiblioteket finnes bare på Windows
+    static bool NeedsAdmin()
+    {
+        try { return !WindowsSensors.IsAdmin && WindowsSensors.HasDriver; }
+        catch (Exception) { return false; }
+    }
+
+    /// <summary>Starter Puls på nytt som administrator. false hvis brukeren svarte nei i Windows-dialogen.</summary>
+    public static bool Elevate()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!, NoElevate) { UseShellExecute = true, Verb = "runas" });
+            return true;
+        }
+        catch (Win32Exception) { return false; }
+    }
+
+    public static AppBuilder BuildAvaloniaApp() =>
+        AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont();
+}

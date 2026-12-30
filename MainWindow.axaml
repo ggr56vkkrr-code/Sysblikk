@@ -1,0 +1,175 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Puls.MainWindow" xmlns:p="using:Puls" Title="Puls" Icon="/Assets/puls.ico"
+        Width="860" Height="540" MinWidth="240" MinHeight="160" WindowDecorations="BorderOnly" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Plane}" Foreground="{DynamicResource Ink}" FontFamily="fonts:Inter#Inter">
+  <Window.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource Card}"/>
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius}"/>
+      <Setter Property="Padding" Value="16,14"/>
+    </Style>
+    <Style Selector="TextBlock.label"><Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="TextBlock.sub">
+      <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{DynamicResource Ink2}"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="TextBlock.hero"><Setter Property="FontSize" Value="46"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="TextBlock.value"><Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="p|FitBox"><Setter Property="TextScale" Value="{DynamicResource TextScale}"/></Style>
+    <Style Selector="p|Sparkline">
+      <Setter Property="Stroke" Value="{DynamicResource Accent}"/><Setter Property="Grid" Value="{DynamicResource Line}"/>
+      <Setter Property="Ink" Value="{DynamicResource Ink}"/>
+    </Style>
+    <Style Selector="p|Meter">
+      <Setter Property="Fill" Value="{DynamicResource Accent}"/><Setter Property="Track" Value="{DynamicResource Track}"/>
+      <Setter Property="Height" Value="6"/>
+    </Style>
+    <Style Selector="Button.icon"><Setter Property="Padding" Value="8,4"/><Setter Property="FontSize" Value="12"/><Setter Property="Background" Value="Transparent"/></Style>
+    <Style Selector="Button.icon:disabled /template/ ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
+    <Style Selector="TextBlock.section"><Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink2}"/><Setter Property="Margin" Value="0,14,0,6"/></Style>
+    <Style Selector="RadioButton.swatch">
+      <Setter Property="Template"><ControlTemplate>
+        <Border Name="ring" Width="32" Height="32" CornerRadius="16" BorderThickness="2" BorderBrush="Transparent" Background="Transparent">
+          <Ellipse Width="22" Height="22" Fill="{TemplateBinding Background}"/></Border>
+      </ControlTemplate></Setter>
+    </Style>
+    <Style Selector="RadioButton.swatch:checked /template/ Border#ring"><Setter Property="BorderBrush" Value="{DynamicResource Ink}"/></Style>
+    <Style Selector="RadioButton.swatch:focus-visible /template/ Border#ring"><Setter Property="BorderBrush" Value="{DynamicResource Ink2}"/></Style>
+    <Style Selector="Button.chrome"><Setter Property="Width" Value="46"/><Setter Property="VerticalAlignment" Value="Stretch"/><Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Focusable" Value="False"/></Style>
+    <Style Selector="Button.chrome Path"><Setter Property="Stroke" Value="{DynamicResource Ink}"/><Setter Property="StrokeThickness" Value="1"/></Style>
+    <Style Selector="Button.close:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#c42b1c"/></Style>
+    <Style Selector="Button.close:pointerover Path"><Setter Property="Stroke" Value="White"/></Style>
+  </Window.Styles>
+
+  <Panel x:Name="Root">
+  <Grid x:Name="Body" ColumnDefinitions="*,Auto">
+    <Grid RowDefinitions="*,Auto" Margin="16,16,16,8" RowSpacing="8">
+      <p:Dashboard x:Name="Board">
+      <Border x:Name="CpuCard" Classes="card" Tag="cpu" ClipToBounds="True">
+        <p:FitBox Natural="260,190">
+        <Grid RowDefinitions="Auto,Auto,Auto,*">
+          <StackPanel Spacing="2"><TextBlock Classes="label" Text="Prosessor"/><TextBlock x:Name="CpuName" Classes="sub" Text="Leser sensorer …"/></StackPanel>
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,10,0,8">
+            <TextBlock x:Name="CpuLoad" Classes="hero" Text="–"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+              <StackPanel x:Name="CpuTempRow" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Ellipse x:Name="CpuDot" Width="9" Height="9" IsVisible="False"/><TextBlock x:Name="CpuTemp" Classes="value" Text="–"/>
+              </StackPanel>
+              <TextBlock x:Name="CpuTempNote" Classes="sub" Text="temperatur" HorizontalAlignment="Right"/>
+              <Button x:Name="TempHelp" Content="Vis temperatur" FontSize="12" IsVisible="False"/>
+            </StackPanel>
+          </Grid>
+          <TextBlock x:Name="CpuDetails" Grid.Row="2" Classes="sub" TextWrapping="Wrap" Margin="0,0,0,8"/>
+          <p:Sparkline x:Name="CpuLine" Grid.Row="3" MinHeight="40"/>
+        </Grid>
+        </p:FitBox>
+      </Border>
+      <Border x:Name="GpuCard" Classes="card" Tag="gpu" ClipToBounds="True">
+        <p:FitBox Natural="260,190">
+        <Grid RowDefinitions="Auto,Auto,Auto,*">
+          <StackPanel Spacing="2"><TextBlock Classes="label" Text="Skjermkort"/><TextBlock x:Name="GpuName" Classes="sub" Text="Leser sensorer …"/></StackPanel>
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,10,0,8">
+            <TextBlock x:Name="GpuLoad" Classes="hero" Text="–"/>
+            <StackPanel x:Name="GpuTempBox" Grid.Column="1" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Ellipse x:Name="GpuDot" Width="9" Height="9" IsVisible="False"/><TextBlock x:Name="GpuTemp" Classes="value" Text="–"/>
+              </StackPanel>
+              <TextBlock x:Name="GpuTempNote" Classes="sub" Text="temperatur" HorizontalAlignment="Right"/>
+            </StackPanel>
+          </Grid>
+          <TextBlock x:Name="GpuDetails" Grid.Row="2" Classes="sub" TextWrapping="Wrap" Margin="0,0,0,8"/>
+          <p:Sparkline x:Name="GpuLine" Grid.Row="3" MinHeight="40"/>
+        </Grid>
+        </p:FitBox>
+      </Border>
+      <Border x:Name="RamCard" Classes="card" Tag="ram" ClipToBounds="True">
+        <p:FitBox Natural="150,94">
+        <StackPanel Spacing="8"><TextBlock Classes="label" Text="Minne"/><TextBlock x:Name="Ram" Classes="value" Text="–"/>
+          <p:Meter x:Name="RamBar"/><TextBlock x:Name="RamSub" Classes="sub" Text=" "/></StackPanel>
+        </p:FitBox>
+      </Border>
+      <Border x:Name="DiskCard" Classes="card" Tag="disk" ClipToBounds="True">
+        <p:FitBox Natural="150,94">
+        <StackPanel Spacing="8"><TextBlock x:Name="DiskLabel" Classes="label" Text="Disk"/><TextBlock x:Name="Disk" Classes="value" Text="–"/>
+          <p:Meter x:Name="DiskBar"/><TextBlock x:Name="DiskSub" Classes="sub" Text=" "/></StackPanel>
+        </p:FitBox>
+      </Border>
+      <Border x:Name="NetCard" Classes="card" Tag="net" ClipToBounds="True">
+        <p:FitBox Natural="150,94">
+        <Grid RowDefinitions="Auto,*">
+          <TextBlock Classes="label" Text="Nettverk"/>
+          <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="6">
+            <Grid ColumnDefinitions="Auto,*"><TextBlock Classes="sub" Text="Ned" VerticalAlignment="Center"/><TextBlock x:Name="Down" Grid.Column="1" Classes="value" FontSize="18" Text="–" HorizontalAlignment="Right"/></Grid>
+            <Grid ColumnDefinitions="Auto,*"><TextBlock Classes="sub" Text="Opp" VerticalAlignment="Center"/><TextBlock x:Name="Up" Grid.Column="1" Classes="value" FontSize="18" Text="–" HorizontalAlignment="Right"/></Grid>
+          </StackPanel>
+        </Grid>
+        </p:FitBox>
+      </Border>
+      <Border x:Name="AppsCard" Classes="card" Tag="apps" ClipToBounds="True">
+        <p:FitBox Natural="150,94">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="label" Text="Krever mest"/>
+          <Grid x:Name="AppsGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="8"/>
+        </StackPanel>
+        </p:FitBox>
+      </Border>
+      </p:Dashboard>
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="Status" Classes="sub" VerticalAlignment="Center"/>
+        <Button x:Name="OpenSettings" Grid.Column="1" Classes="icon" Content="Tilpass"/>
+      </Grid>
+    </Grid>
+
+    <Border x:Name="Panel" Grid.Column="1" Width="290" IsVisible="False" Background="{DynamicResource Card}"
+            BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
+      <Grid RowDefinitions="Auto,*">
+        <Grid ColumnDefinitions="*,Auto" Margin="20,14,12,0">
+          <TextBlock Classes="label" Text="Tilpass Puls" VerticalAlignment="Center"/>
+          <Button x:Name="CloseSettings" Grid.Column="1" Classes="icon" Content="Ferdig"/>
+        </Grid>
+        <ScrollViewer Grid.Row="1">
+          <StackPanel Margin="20,0,20,20">
+            <TextBlock Classes="section" Text="Tema"/>
+            <ComboBox x:Name="ThemeBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Tema"/>
+            <TextBlock Classes="section" Text="Farge"/>
+            <StackPanel x:Name="Swatches" Orientation="Horizontal" Spacing="6"/>
+            <TextBlock Classes="section" Text="Tekststørrelse"/>
+            <Slider x:Name="ScaleSlider" Minimum="0.8" Maximum="1.4" TickFrequency="0.1" IsSnapToTickEnabled="True" AutomationProperties.Name="Tekststørrelse"/>
+            <TextBlock Classes="section" Text="Runde hjørner"/>
+            <Slider x:Name="RadiusSlider" Minimum="0" Maximum="28" TickFrequency="2" IsSnapToTickEnabled="True" AutomationProperties.Name="Runde hjørner"/>
+            <TextBlock Classes="section" Text="Kort"/>
+            <StackPanel x:Name="CardList"/>
+            <TextBlock Classes="section" Text="Oppsett"/>
+            <TextBlock Classes="sub" TextWrapping="Wrap" Text="Dra i et kort for å flytte det, og i kanten for å endre størrelse. Slipp på et annet kort for å bytte plass."/>
+            <WrapPanel x:Name="PresetList" Margin="0,8,0,4"/>
+            <CheckBox x:Name="LockBox" Content="Lås oppsettet"/>
+            <TextBlock Classes="section" Text="Innhold"/>
+            <CheckBox x:Name="DetailsBox" Content="Klokkefart, strøm, videominne, vifte"/>
+            <CheckBox x:Name="GraphsBox" Content="Grafer"/>
+            <CheckBox x:Name="UptimeBox" Content="Oppetid"/>
+            <CheckBox x:Name="Pin" Content="Alltid øverst"/>
+            <CheckBox x:Name="BarBox" Content="Skjul topplinja"/>
+            <CheckBox x:Name="AdminBox" ToolTip.Tip="Gir prosessortemperatur med en gang. Windows ber om bekreftelse ved hver start. Krever PawnIO.">
+              <TextBlock Text="Start som administrator (temperatur)" TextWrapping="Wrap"/></CheckBox>
+            <Button x:Name="Reset" Content="Tilbakestill alt" Margin="0,16,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+  </Grid>
+
+  <Border x:Name="TopBar" Height="32" VerticalAlignment="Top" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}"
+          BorderThickness="0,0,0,1" Opacity="0" IsHitTestVisible="False">
+    <Border.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.12"/></Transitions></Border.Transitions>
+    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+      <Image Source="/Assets/puls.png" Width="16" Height="16" Margin="12,0,8,0"/>
+      <TextBlock Grid.Column="1" Text="{Binding $parent[Window].Title}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+      <Button x:Name="MinButton" Grid.Column="2" Classes="chrome" AutomationProperties.Name="Minimer"><Path Data="M0,5 H10"/></Button>
+      <Button x:Name="MaxButton" Grid.Column="3" Classes="chrome" AutomationProperties.Name="Maksimer"><Path Data="M0.5,0.5 H9.5 V9.5 H0.5 Z"/></Button>
+      <Button x:Name="ExitButton" Grid.Column="4" Classes="chrome close" AutomationProperties.Name="Lukk"><Path Data="M0,0 L10,10 M10,0 L0,10"/></Button>
+    </Grid>
+  </Border>
+  </Panel>
+</Window>

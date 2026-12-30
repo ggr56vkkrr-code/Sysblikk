@@ -1,0 +1,209 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+namespace Puls;
+
+/// <summary>Viser kortene i rutenettet og lar brukeren dra dem rundt eller strekke kantene.</summary>
+public class Dashboard : Panel
+{
+    const double Gap = 12, Grip = 8, Threshold = 6;
+    static readonly Cursor Default = new(StandardCursorType.Arrow), Moving = new(StandardCursorType.SizeAll),
+        Horizontal = new(StandardCursorType.SizeWestEast), Vertical = new(StandardCursorType.SizeNorthSouth),
+        Falling = new(StandardCursorType.TopLeftCorner), Rising = new(StandardCursorType.TopRightCorner);
+
+    Dictionary<string, Cell> _cells = [];
+    Drag? _drag;
+
+    sealed record Drag(string Id, Edge Edges, Point From, Rect Rect, Dictionary<string, Cell> Start, IPointer Pointer)
+    {
+        public bool Active;
+        public Point Now = From;
+    }
+
+    public IBrush? Outline { get; set; }
+    public bool Locked { get; set; }
+    public event Action<Dictionary<string, Cell>>? Changed;
+
+    /// <summary>Synlige kort. Barna kjennes igjen på Tag.</summary>
+    public Dictionary<string, Cell> Cells
+    {
+        get => _cells;
+        set { Cancel(); _cells = value; Refresh(); }
+    }
+
+    /// <summary>Stiplet ramme der kortet lander når det slippes.</summary>
+    readonly Avalonia.Controls.Shapes.Rectangle _target = new()
+        { StrokeThickness = 2, StrokeDashArray = [4, 3], RadiusX = 12, RadiusY = 12, IsHitTestVisible = false, IsVisible = false };
+
+    public Dashboard()
+    {
+        Background = Brushes.Transparent; // så mellomrommene også merker musen
+        Children.Add(_target);
+    }
+
+    bool MovingCard => _drag is { Active: true, Edges: Edge.None };
+
+    void Refresh()
+    {
+        foreach (var c in Children)
+            if (c.Tag is string id) c.IsVisible = _cells.ContainsKey(id);
+        _target.IsVisible = MovingCard;
+        _target.Stroke = Outline;
+        InvalidateMeasure();
+        InvalidateArrange();
+    }
+
+    Rect RectOf(Cell c, Size s)
+    {
+        double u = (s.Width + Gap) / CardLayout.Size, v = (s.Height + Gap) / CardLayout.Size;
+        return new Rect(c.X * u, c.Y * v, Math.Max(0, c.W * u - Gap), Math.Max(0, c.H * v - Gap));
+    }
+
+    protected override Size MeasureOverride(Size available)
+    {
+        var s = new Size(double.IsFinite(available.Width) ? available.Width : 800, double.IsFinite(available.Height) ? available.Height : 480);
+        foreach (var c in Children)
+            if (CellOf(c) is { } cell) c.Measure(SizeFor(c, cell, s));
+        return s;
+    }
+
+    protected override Size ArrangeOverride(Size s)
+    {
+        foreach (var c in Children)
+        {
+            if (CellOf(c) is not { } cell) continue;
+            bool floating = Floats(c);
+            var size = SizeFor(c, cell, s);
+            c.ZIndex = floating ? 1 : 0;
+            c.Opacity = floating ? 0.85 : 1;
+            c.Arrange(new Rect(floating ? _drag!.Rect.Position + (_drag.Now - _drag.From) : RectOf(cell, s).Position, size));
+        }
+        return s;
+    }
+
+    Cell? CellOf(Control c) => c == _target
+        ? MovingCard ? _cells[_drag!.Id] : null
+        : c.Tag is string id && _cells.TryGetValue(id, out var cell) ? cell : null;
+
+    bool Floats(Control c) => MovingCard && c.Tag is string id && id == _drag!.Id;
+    Size SizeFor(Control c, Cell cell, Size s) => Floats(c) ? _drag!.Rect.Size : RectOf(cell, s).Size;
+
+    (string Id, Edge Edges)? Hit(Point p)
+    {
+        foreach (var (id, cell) in _cells)
+        {
+            var r = RectOf(cell, Bounds.Size);
+            if (!r.Inflate(Gap / 2).Contains(p)) continue;
+            var e = Edge.None;
+            if (p.X < r.X + Grip) e |= Edge.Left; else if (p.X > r.Right - Grip) e |= Edge.Right;
+            if (p.Y < r.Y + Grip) e |= Edge.Top; else if (p.Y > r.Bottom - Grip) e |= Edge.Bottom;
+            return (id, e);
+        }
+        return null;
+    }
+
+    static Cursor CursorFor(Edge e) => e switch
+    {
+        Edge.None => Default,
+        Edge.Left or Edge.Right => Horizontal,
+        Edge.Top or Edge.Bottom => Vertical,
+        Edge.Left | Edge.Top or Edge.Right | Edge.Bottom => Falling,
+        _ => Rising,
+    };
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        var p = e.GetPosition(this);
+        if (Locked || e.Handled || _drag is not null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Hit(p) is not { } hit) return;
+        _drag = new Drag(hit.Id, hit.Edges, p, RectOf(_cells[hit.Id], Bounds.Size), _cells, e.Pointer);
+        e.Pointer.Capture(this);
+        e.Handled = true;
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        var p = e.GetPosition(this);
+        if (_drag is not { } d)
+        {
+            Cursor = !Locked && Hit(p) is { } h ? CursorFor(h.Edges) : Default;
+            return;
+        }
+        d.Now = p;
+        var delta = p - d.From;
+        if (!d.Active && Math.Abs(delta.X) + Math.Abs(delta.Y) < Threshold) return;
+        d.Active = true;
+        double u = (Bounds.Width + Gap) / CardLayout.Size, v = (Bounds.Height + Gap) / CardLayout.Size;
+        var a = d.Start[d.Id];
+        int dx = (int)Math.Round(delta.X / u), dy = (int)Math.Round(delta.Y / v);
+        if (d.Edges == Edge.None)
+        {
+            Cursor = Moving;
+            _cells = CardLayout.Move(d.Start, d.Id, a.X + dx, a.Y + dy, p.X / u, p.Y / v);
+        }
+        else
+            _cells = CardLayout.Resize(d.Start, d.Id, d.Edges,
+                (d.Edges.HasFlag(Edge.Left) ? a.X : a.Right) + dx, (d.Edges.HasFlag(Edge.Top) ? a.Y : a.Bottom) + dy);
+        Refresh();
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (_drag is not { } d) return;
+        _drag = null;
+        d.Pointer.Capture(null);
+        Cursor = Default;
+        Refresh();
+        if (d.Active) Changed?.Invoke(_cells);
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e) { base.OnPointerCaptureLost(e); Cancel(); }
+
+    /// <summary>Avbryter et drag og legger kortene tilbake.</summary>
+    public bool Cancel()
+    {
+        if (_drag is not { } d) return false;
+        _drag = null;
+        _cells = d.Start;
+        d.Pointer.Capture(null);
+        Cursor = Default;
+        Refresh();
+        return true;
+    }
+}
+
+/// <summary>Skalerer innholdet i et kort, så det alltid får plass i små kort og blir lettere å lese i store.</summary>
+public class FitBox : Decorator
+{
+    public static readonly StyledProperty<double> TextScaleProperty = AvaloniaProperty.Register<FitBox, double>(nameof(TextScale), 1);
+    public double TextScale { get => GetValue(TextScaleProperty); set => SetValue(TextScaleProperty, value); }
+    /// <summary>Den minste størrelsen innholdet får plass i uten å skaleres ned.</summary>
+    public Size Natural { get; set; }
+
+    static FitBox() => AffectsMeasure<FitBox>(TextScaleProperty);
+
+    double ScaleFor(Size s)
+    {
+        double fit = Math.Min(s.Width / Natural.Width, s.Height / Natural.Height);
+        return Math.Clamp(Math.Min(fit, TextScale * Math.Clamp(fit / 1.5, 1, 3)), 0.1, 5);
+    }
+
+    protected override Size MeasureOverride(Size s)
+    {
+        Child?.Measure(s / ScaleFor(s));
+        return default; // kortet bestemmer størrelsen, ikke innholdet
+    }
+
+    protected override Size ArrangeOverride(Size s)
+    {
+        if (Child is not { } c) return s;
+        double k = ScaleFor(s);
+        c.RenderTransformOrigin = RelativePoint.TopLeft;
+        c.RenderTransform = new ScaleTransform(k, k);
+        c.Arrange(new Rect(s / k));
+        return s;
+    }
+}

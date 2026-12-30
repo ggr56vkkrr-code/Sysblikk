@@ -1,0 +1,149 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Platform;
+using Avalonia.Styling;
+namespace Puls;
+
+public partial class MainWindow
+{
+    static readonly Dictionary<string, string> CardNames = new()
+    {
+        ["cpu"] = "Prosessor", ["gpu"] = "Skjermkort", ["ram"] = "Minne",
+        ["disk"] = "Disk", ["net"] = "Nettverk", ["apps"] = "Krever mest",
+    };
+
+    bool _loading;
+    double PanelWidth => Panel.IsVisible ? Panel.Width : 0;
+
+    void InitSettings()
+    {
+        foreach (var (id, p) in Themes.All)
+            ThemeBox.Items.Add(new ComboBoxItem { Content = p?.Label ?? "Følg Windows", Tag = id });
+        foreach (var (id, a) in Themes.Accents)
+        {
+            var b = new RadioButton { Classes = { "swatch" }, GroupName = "accent", Tag = id };
+            ToolTip.SetTip(b, a.Label);
+            AutomationProperties.SetName(b, a.Label);
+            b.IsCheckedChanged += (_, _) => { if (b.IsChecked == true) Change(() => _set.Accent = id); };
+            Swatches.Children.Add(b);
+        }
+        FillSettings();
+        foreach (var (key, preset) in CardLayout.Presets)
+        {
+            var b = new Button { Content = preset.Label, FontSize = 12, Margin = new Thickness(0, 0, 6, 6) };
+            b.Click += (_, _) => Change(() => _set.UsePreset(key));
+            PresetList.Children.Add(b);
+        }
+        Board.Changed += cells => Change(() => { _set.Store(cells); _set.AutoLayout = false; });
+        SizeChanged += (_, _) => { if (_set.AutoLayout) Board.Cells = CurrentCells(); };
+        BarBox.IsCheckedChanged += (_, _) => Change(() => _set.HideBar = BarBox.IsChecked == true);
+        LockBox.IsCheckedChanged += (_, _) => Change(() => _set.Locked = LockBox.IsChecked == true);
+        KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Escape) e.Handled = Board.Cancel(); };
+
+        ThemeBox.SelectionChanged += (_, _) => Change(() => _set.Theme = (string)((ComboBoxItem)ThemeBox.SelectedItem!).Tag!);
+        ScaleSlider.ValueChanged += (_, _) => Change(() => _set.Scale = Math.Round(ScaleSlider.Value, 2));
+        RadiusSlider.ValueChanged += (_, _) => Change(() => _set.Radius = RadiusSlider.Value);
+        DetailsBox.IsCheckedChanged += (_, _) => Change(() => _set.Details = DetailsBox.IsChecked == true);
+        GraphsBox.IsCheckedChanged += (_, _) => Change(() => _set.Graphs = GraphsBox.IsChecked == true);
+        UptimeBox.IsCheckedChanged += (_, _) => Change(() => _set.Uptime = UptimeBox.IsChecked == true);
+        Pin.IsCheckedChanged += (_, _) => Change(() => _set.Topmost = Pin.IsChecked == true);
+        AdminBox.IsCheckedChanged += (_, _) => Change(() => _set.AutoAdmin = AdminBox.IsChecked == true);
+        Reset.Click += (_, _) => { _set = new Settings(); FillSettings(); Apply(); _set.Save(); };
+        OpenSettings.Click += (_, _) => TogglePanel(!Panel.IsVisible);
+        CloseSettings.Click += (_, _) => TogglePanel(false);
+        if (Application.Current!.PlatformSettings is { } ps) ps.ColorValuesChanged += (_, _) => Apply();
+    }
+
+    // Vinduet vokser med panelet, så kortene beholder plassen sin mens man ser endringene.
+    void TogglePanel(bool open)
+    {
+        if (open == Panel.IsVisible) return;
+        Panel.IsVisible = open;
+        if (WindowState == WindowState.Normal) Width = Math.Max(MinWidth, Bounds.Width + (open ? Panel.Width : -Panel.Width));
+    }
+
+    void Change(Action a)
+    {
+        if (_loading) return;
+        a();
+        Apply();
+        if (!_set.Save()) Status.Text = "Kunne ikke lagre innstillingene";
+    }
+
+    void FillSettings()
+    {
+        _loading = true;
+        ThemeBox.SelectedIndex = Themes.All.Keys.ToList().IndexOf(_set.Theme);
+        foreach (RadioButton b in Swatches.Children.Cast<RadioButton>()) b.IsChecked = (string)b.Tag! == _set.Accent;
+        ScaleSlider.Value = _set.Scale;
+        RadiusSlider.Value = _set.Radius;
+        DetailsBox.IsChecked = _set.Details;
+        GraphsBox.IsChecked = _set.Graphs;
+        UptimeBox.IsChecked = _set.Uptime;
+        Pin.IsChecked = _set.Topmost;
+        LockBox.IsChecked = _set.Locked;
+        BarBox.IsChecked = _set.HideBar;
+        AdminBox.IsChecked = _set.AutoAdmin;
+        FillCardList();
+        _loading = false;
+    }
+
+    void FillCardList()
+    {
+        CardList.Children.Clear();
+        foreach (var id in Settings.Cards)
+        {
+            var show = new CheckBox { Content = CardNames[id], IsChecked = !_set.Hidden.Contains(id) };
+            show.IsCheckedChanged += (_, _) => Change(() =>
+            {
+                var before = _set.Visible;
+                _set.Hidden.Remove(id);
+                if (show.IsChecked != true) _set.Hidden.Add(id);
+                if (!_set.AutoLayout) _set.Store(show.IsChecked == true ? CardLayout.Show(before, id, _set.Cells[id]) : CardLayout.Hide(before, id));
+            });
+            CardList.Children.Add(show);
+        }
+    }
+
+    Dictionary<string, Cell> CurrentCells()
+    {
+        double w = Bounds.Width > 0 ? Bounds.Width - PanelWidth : _set.Width, h = Bounds.Height > 0 ? Bounds.Height : _set.Height;
+        return _set.AutoLayout ? CardLayout.Preset(w < 560 && h > w ? "column" : "standard", _set.Hidden) : _set.Visible;
+    }
+
+    void Apply()
+    {
+        bool systemDark = Application.Current!.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Dark;
+        var p = Themes.Resolve(_set.Theme, systemDark);
+        RequestedThemeVariant = p.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        var accents = Themes.Accents[_set.Accent];
+        var accent = Color.Parse(p.Dark ? accents.Dark : accents.Light);
+        void Set(string key, Color c, double opacity = 1) => Application.Current!.Resources[key] = new SolidColorBrush(c, opacity);
+        Set("Plane", Color.Parse(p.Plane)); Set("Card", Color.Parse(p.Card)); Set("Line", Color.Parse(p.Line));
+        Set("Ink", Color.Parse(p.Ink)); Set("Ink2", Color.Parse(p.Ink2));
+        Set("Accent", accent); Set("Track", accent, 0.2);
+        Application.Current!.Resources["Radius"] = new CornerRadius(_set.Radius);
+        // Fluent-kontrollene (avkryssing, glidere) skal følge samme farge.
+        foreach (var k in new[] { "SystemAccentColor", "SystemAccentColorDark1", "SystemAccentColorLight1" })
+            Application.Current!.Resources[k] = accent;
+        foreach (RadioButton b in Swatches.Children.Cast<RadioButton>())
+        {
+            var a = Themes.Accents[(string)b.Tag!];
+            b.Background = new SolidColorBrush(Color.Parse(p.Dark ? a.Dark : a.Light));
+        }
+
+        Application.Current!.Resources["TextScale"] = _set.Scale;
+        Board.Outline = new SolidColorBrush(accent);
+        Board.Locked = _set.Locked;
+        Topmost = _set.Topmost;
+        ShowBar(!_set.HideBar);
+        Body.Margin = new Thickness(0, _set.HideBar ? 0 : TopBar.Height, 0, 0);
+        CpuLine.IsVisible = GpuLine.IsVisible = _set.Graphs;
+        _wantApps = !_set.Hidden.Contains("apps");
+        Board.Cells = CurrentCells();
+        if (_last is { } s) { ShowDetails(CpuDetails, s.Cpu); ShowDetails(GpuDetails, s.Gpu); }
+    }
+
+}
