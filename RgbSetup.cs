@@ -55,6 +55,20 @@ public static class RgbSetup
     /// <summary>Starter OpenRGB gjennom oppgaven, og da spør ikke Windows om lov.</summary>
     public static bool StartFromTask() => Autostart && Tool("schtasks.exe", "/Run", "/TN", TaskName) == 0;
 
+    /// <summary>Når oppgaven sist kjørte, og hva den svarte. Til rapporten når OpenRGB ikke er der. Rekkefølgen i listen er lik på alle språk.</summary>
+    public static string LastStart()
+    {
+        if (!OperatingSystem.IsWindows()) return "";
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), ["/Query", "/TN", TaskName, "/FO", "CSV", "/V", "/NH"])
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
+            var parts = p.StandardOutput.ReadToEnd().Split("\",\"");
+            return parts.Length > 6 ? $"{parts[5]}, svar {parts[6]}" : "";
+        }
+        catch (Win32Exception) { return ""; }
+    }
+
     public static async Task<Result> Elevate(string argument, string what, CancellationToken stop)
     {
         if (!OperatingSystem.IsWindows()) return Result.Install;

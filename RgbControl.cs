@@ -121,7 +121,7 @@ public sealed class RgbControl(Action<RgbState> show)
     static readonly TimeSpan DetectPause = TimeSpan.FromSeconds(60);
     DateTime _serverSince; // når OpenRGB svarte første gang
     Task? _detecting;
-    bool _doublesTried;
+    bool _doublesTried, _startTried;
 
     /// <summary>Aldri to letinger på en gang, og ikke mens OpenRGB nettopp har startet og leter av seg selv.</summary>
     void TryDetect(RgbPc pc)
@@ -145,6 +145,15 @@ public sealed class RgbControl(Action<RgbState> show)
             for (int i = 0; i < _corsair.Count; i++)
             {
                 string key = IcueKey(_corsair, i);
+                // iCUE viser også noen hovedkort. Da får det samme farge der som i OpenRGB, så de to ikke skriver hver sin.
+                if (Twin(_corsair[i], _open.Devices) is >= 0 and var t)
+                {
+                    var board = _open.Devices[t];
+                    string boardKey = OpenKey(_open.Devices, t);
+                    var zone = board.Zones.FirstOrDefault(z => !RgbOpen.IsConnector(z));
+                    _icue.Paint(_corsair[i], _ => c.Of(boardKey, zone is null ? null : OpenPart(boardKey, zone)));
+                    continue;
+                }
                 _icue.Paint(_corsair[i], p => c.Of(key, $"{key}/{p.Key}"));
             }
         var open = _open.Devices;
@@ -165,6 +174,11 @@ public sealed class RgbControl(Action<RgbState> show)
     static string OpenPart(string device, OpenRGB.NET.Zone z) => $"{device}/{z.Index} {z.Name}";
     static string IcueKey(IReadOnlyList<RgbIcue.Device> all, int i) => $"iCUE/{all[i].Name}/{all.Take(i).Count(d => d.Name == all[i].Name) + 1}";
 
+    /// <summary>Plassen i listen fra OpenRGB til hovedkortet som iCUE også viser, ellers -1.</summary>
+    static int Twin(RgbIcue.Device d, IReadOnlyList<OpenRGB.NET.Device> open) =>
+        !d.Name.Contains("MOTHERBOARD", StringComparison.OrdinalIgnoreCase) ? -1
+            : open.Index().Where(o => o.Item.Type == OpenRGB.NET.DeviceType.Motherboard && RgbOpen.CanPaint(o.Item)).Select(o => o.Index).DefaultIfEmpty(-1).First();
+
     static string Numbered(string name, IEnumerable<string> all, string key) => all.Count(n => n == name) > 1 ? $"{name} ({key[(key.LastIndexOf('/') + 1)..]})" : name;
 
     /// <summary>Hjelper ikke en omstart, foreslås den ikke igjen.</summary>
@@ -174,7 +188,7 @@ public sealed class RgbControl(Action<RgbState> show)
     static bool IsCorsair(OpenRGB.NET.Device d) => $"{d.Vendor} {d.Name}".Contains("Corsair", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>true når enhetene er endret, og fargen må settes på nytt.</summary>
-    bool Scan(RgbPc pc)
+    bool Scan(RgbPc pc, bool start = true)
     {
         bool fresh = false;
         RgbIcue.Link? icue = null;
@@ -190,6 +204,9 @@ public sealed class RgbControl(Action<RgbState> show)
         fresh |= _skipCorsair != pc.IcueRunning;
         _skipCorsair = pc.IcueRunning;
 
+        // Brukeren har bedt om at OpenRGB skal starte med Windows. Gjorde det ikke det, starter vi det én gang.
+        if (pc is { OpenRgbAutostart: true, OpenRgbRunning: false, SignalRgbRunning: false } && !_startTried && start) { _startTried = true; RgbSetup.StartFromTask(); }
+
         bool server = _open.Refresh(out bool reread);
         if (reread) _open.ForgetModes();
         if (!server) { _serverSince = default; _doublesTried = false; _detect = false; }
@@ -201,8 +218,9 @@ public sealed class RgbControl(Action<RgbState> show)
 
     public static RgbState Describe(RgbPc pc, RgbIcue.Link? icue, IReadOnlyList<RgbIcue.Device> corsair, bool server, IReadOnlyList<OpenRGB.NET.Device> open, RgbOpenSettings.Info? info = null)
     {
-        var devices = corsair.Select((d, i) =>
+        var devices = corsair.Index().Where(c => Twin(c.Item, open) < 0).Select(c =>
         {
+            var (i, d) = c;
             string key = IcueKey(corsair, i);
             var parts = d.Parts.Select(p => new RgbPart($"{key}/{p.Key}", p.Name, p.Leds.Length, 0)).ToList();
             return new RgbDevice(key, Numbered(d.Name, corsair.Select(c => c.Name), key), "iCUE",
@@ -286,7 +304,7 @@ public sealed class RgbControl(Action<RgbState> show)
             notes.Add(new("Sysblikk har slått av lysstyring i andre programmer. Skal du bruke dem igjen, kan du slå den på.", false, RgbAction.UndoCleanUp, "Slå på igjen"));
 
         static string YesNo(bool? b) => b switch { true => "ja", false => "nei", _ => "vet ikke" };
-        string details = pc.OpenRgbExe is null && !server ? "" : $"OpenRGB kjører: {YesNo(pc.OpenRgbRunning)}. Starter med Windows: {(pc.OpenRgbAutostart ? "ja" : pc.OpenRgbOwnAutostart ? "ja, gjennom OpenRGB" : "nei")}. OpenRGB som administrator: {YesNo(pc.OpenRgbElevated)}. PawnIO: {YesNo(pc.HasDriver)}{(pc.HasDriver && !RgbSetup.DriverRuns() ? ", men ikke startet" : "")}. Kontakt med minne og kort: "
+        string details = pc.OpenRgbExe is null && !server ? "" : $"OpenRGB kjører: {YesNo(pc.OpenRgbRunning)}. Starter med Windows: {(pc.OpenRgbAutostart ? "ja" + (pc.OpenRgbRunning ? "" : $" (sist {RgbSetup.LastStart()})") : pc.OpenRgbOwnAutostart ? "ja, gjennom OpenRGB" : "nei")}. OpenRGB som administrator: {YesNo(pc.OpenRgbElevated)}. PawnIO: {YesNo(pc.HasDriver)}{(pc.HasDriver && !RgbSetup.DriverRuns() ? ", men ikke startet" : "")}. Kontakt med minne og kort: "
             + (info is null ? "vet ikke" : info.Buses.Count == 0 ? "ingen" : string.Join(", ", info.Buses)) + "."
             + string.Concat(RgbOpenSettings.Log().Select(l => $"{Environment.NewLine}- {l}"));
         return new(devices, notes, pc.Hardware, pc.OpenRgbExe is null || (pc.OpenRgbOwnAutostart && !pc.OpenRgbAutostart) ? null : pc.OpenRgbAutostart, details);
@@ -320,7 +338,7 @@ public sealed class RgbControl(Action<RgbState> show)
         RgbState? state = null;
         var once = new RgbControl(s => state = s);
         var pc = RgbScan.Read();
-        try { once.Scan(pc); } finally { once.Release(); }
+        try { once.Scan(pc, start: false); } finally { once.Release(); }
         string extra = getIcueFile ? $"{Environment.NewLine}Tilkobling til iCUE: {new RgbIcue().Connect()}{Environment.NewLine}" : "";
         File.WriteAllText(file, Report(state!) + extra);
     }
