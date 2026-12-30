@@ -47,72 +47,71 @@
   <Grid x:Name="Body" ColumnDefinitions="*,Auto">
     <Grid RowDefinitions="*,Auto" Margin="16,16,16,8" RowSpacing="8">
       <p:Dashboard x:Name="Board">
+      <!-- Plasseringen inne i kortene står i MainWindow.Cards.cs, for den avhenger av formen på kortet. -->
       <Border x:Name="CpuCard" Classes="card" Tag="cpu" ClipToBounds="True">
-        <p:FitBox Natural="260,190">
-        <Grid RowDefinitions="Auto,Auto,Auto,*">
-          <StackPanel Spacing="2"><TextBlock Classes="label" Text="Prosessor"/><TextBlock x:Name="CpuName" Classes="sub" Text="Leser sensorer …"/></StackPanel>
-          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,10,0,8">
-            <TextBlock x:Name="CpuLoad" Classes="hero" Text="–"/>
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
-              <StackPanel x:Name="CpuTempRow" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                <Ellipse x:Name="CpuDot" Width="9" Height="9" IsVisible="False"/><TextBlock x:Name="CpuTemp" Classes="value" Text="–"/>
-              </StackPanel>
-              <TextBlock x:Name="CpuTempNote" Classes="sub" Text="temperatur" HorizontalAlignment="Right"/>
-              <Button x:Name="TempHelp" Content="Vis temperatur" FontSize="12" IsVisible="False"/>
+        <p:FitBox x:Name="CpuFit">
+        <Grid>
+          <StackPanel x:Name="CpuHead" Spacing="2"><TextBlock Classes="label" Text="Prosessor"/><TextBlock x:Name="CpuName" Classes="sub" TextWrapping="Wrap" Text="Leser sensorer …"/></StackPanel>
+          <TextBlock x:Name="CpuLoad" Classes="hero" Text="–"/>
+          <StackPanel x:Name="CpuTempBox">
+            <StackPanel x:Name="CpuTempRow" Orientation="Horizontal" Spacing="8">
+              <Ellipse x:Name="CpuDot" Width="9" Height="9" IsVisible="False"/><TextBlock x:Name="CpuTemp" Classes="value" Text="–"/>
             </StackPanel>
-          </Grid>
-          <TextBlock x:Name="CpuDetails" Grid.Row="2" Classes="sub" TextWrapping="Wrap" Margin="0,0,0,8"/>
-          <p:Sparkline x:Name="CpuLine" Grid.Row="3" MinHeight="40"/>
+            <TextBlock x:Name="CpuTempNote" Classes="sub" Text="temperatur"/>
+            <Button x:Name="TempHelp" Content="Vis temperatur" FontSize="12" IsVisible="False"/>
+          </StackPanel>
+          <TextBlock x:Name="CpuDetails" Classes="sub" TextWrapping="Wrap"/>
+          <p:Sparkline x:Name="CpuLine" MinHeight="40"/>
         </Grid>
         </p:FitBox>
       </Border>
       <Border x:Name="GpuCard" Classes="card" Tag="gpu" ClipToBounds="True">
-        <p:FitBox Natural="260,190">
-        <Grid RowDefinitions="Auto,Auto,Auto,*">
-          <StackPanel Spacing="2"><TextBlock Classes="label" Text="Skjermkort"/><TextBlock x:Name="GpuName" Classes="sub" Text="Leser sensorer …"/></StackPanel>
-          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,10,0,8">
-            <TextBlock x:Name="GpuLoad" Classes="hero" Text="–"/>
-            <StackPanel x:Name="GpuTempBox" Grid.Column="1" VerticalAlignment="Center">
-              <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                <Ellipse x:Name="GpuDot" Width="9" Height="9" IsVisible="False"/><TextBlock x:Name="GpuTemp" Classes="value" Text="–"/>
-              </StackPanel>
-              <TextBlock x:Name="GpuTempNote" Classes="sub" Text="temperatur" HorizontalAlignment="Right"/>
+        <p:FitBox x:Name="GpuFit">
+        <Grid>
+          <StackPanel x:Name="GpuHead" Spacing="2"><TextBlock Classes="label" Text="Skjermkort"/><TextBlock x:Name="GpuName" Classes="sub" TextWrapping="Wrap" Text="Leser sensorer …"/></StackPanel>
+          <TextBlock x:Name="GpuLoad" Classes="hero" Text="–"/>
+          <StackPanel x:Name="GpuTempBox">
+            <StackPanel x:Name="GpuTempRow" Orientation="Horizontal" Spacing="8">
+              <Ellipse x:Name="GpuDot" Width="9" Height="9" IsVisible="False"/><TextBlock x:Name="GpuTemp" Classes="value" Text="–"/>
             </StackPanel>
-          </Grid>
-          <TextBlock x:Name="GpuDetails" Grid.Row="2" Classes="sub" TextWrapping="Wrap" Margin="0,0,0,8"/>
-          <p:Sparkline x:Name="GpuLine" Grid.Row="3" MinHeight="40"/>
+            <TextBlock x:Name="GpuTempNote" Classes="sub" Text="temperatur"/>
+          </StackPanel>
+          <TextBlock x:Name="GpuDetails" Classes="sub" TextWrapping="Wrap"/>
+          <p:Sparkline x:Name="GpuLine" MinHeight="40"/>
         </Grid>
         </p:FitBox>
       </Border>
       <Border x:Name="RamCard" Classes="card" Tag="ram" ClipToBounds="True">
-        <p:FitBox Natural="150,94">
-        <StackPanel Spacing="8"><TextBlock Classes="label" Text="Minne"/><TextBlock x:Name="Ram" Classes="value" Text="–"/>
-          <p:Meter x:Name="RamBar"/><TextBlock x:Name="RamSub" Classes="sub" Text=" "/></StackPanel>
+        <p:FitBox x:Name="RamFit">
+        <Grid>
+          <TextBlock x:Name="RamLabel" Classes="label" Text="Minne"/><TextBlock x:Name="Ram" Classes="value" Text="–"/>
+          <p:Meter x:Name="RamBar"/><TextBlock x:Name="RamSub" Classes="sub" TextWrapping="Wrap" Text=" "/>
+        </Grid>
         </p:FitBox>
       </Border>
       <Border x:Name="DiskCard" Classes="card" Tag="disk" ClipToBounds="True">
-        <p:FitBox Natural="150,94">
-        <StackPanel Spacing="8"><TextBlock x:Name="DiskLabel" Classes="label" Text="Disk"/><TextBlock x:Name="Disk" Classes="value" Text="–"/>
-          <p:Meter x:Name="DiskBar"/><TextBlock x:Name="DiskSub" Classes="sub" Text=" "/></StackPanel>
+        <p:FitBox x:Name="DiskFit">
+        <Grid>
+          <TextBlock x:Name="DiskLabel" Classes="label" Text="Disk"/><TextBlock x:Name="Disk" Classes="value" Text="–"/>
+          <p:Meter x:Name="DiskBar"/><TextBlock x:Name="DiskSub" Classes="sub" TextWrapping="Wrap" Text=" "/>
+        </Grid>
         </p:FitBox>
       </Border>
       <Border x:Name="NetCard" Classes="card" Tag="net" ClipToBounds="True">
-        <p:FitBox Natural="150,94">
-        <Grid RowDefinitions="Auto,*">
-          <TextBlock Classes="label" Text="Nettverk"/>
-          <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="6">
-            <Grid ColumnDefinitions="Auto,*"><TextBlock Classes="sub" Text="Ned" VerticalAlignment="Center"/><TextBlock x:Name="Down" Grid.Column="1" Classes="value" FontSize="18" Text="–" HorizontalAlignment="Right"/></Grid>
-            <Grid ColumnDefinitions="Auto,*"><TextBlock Classes="sub" Text="Opp" VerticalAlignment="Center"/><TextBlock x:Name="Up" Grid.Column="1" Classes="value" FontSize="18" Text="–" HorizontalAlignment="Right"/></Grid>
-          </StackPanel>
+        <p:FitBox x:Name="NetFit">
+        <Grid>
+          <TextBlock x:Name="NetLabel" Classes="label" Text="Nettverk"/>
+          <TextBlock x:Name="DownLabel" Classes="sub" Text="Ned"/><TextBlock x:Name="Down" Classes="value" Text="–"/>
+          <TextBlock x:Name="UpLabel" Classes="sub" Text="Opp"/><TextBlock x:Name="Up" Classes="value" Text="–"/>
         </Grid>
         </p:FitBox>
       </Border>
       <Border x:Name="AppsCard" Classes="card" Tag="apps" ClipToBounds="True">
-        <p:FitBox Natural="150,94">
-        <StackPanel Spacing="8">
+        <p:FitBox x:Name="AppsFit">
+        <Grid RowDefinitions="Auto,*" RowSpacing="6">
           <TextBlock Classes="label" Text="Krever mest"/>
-          <Grid x:Name="AppsGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="8"/>
-        </StackPanel>
+          <Grid x:Name="AppsGrid" Grid.Row="1" ColumnSpacing="8"/>
+        </Grid>
         </p:FitBox>
       </Border>
       </p:Dashboard>

@@ -9,6 +9,7 @@ Enkel hardware-monitor for Windows: prosessor, skjermkort, minne, disk og nettve
 - Sysblikk åpner der vinduet sto sist. Er den skjermen koblet fra, åpner det midt på hovedskjermen.
 - Topplinja vises når musen er øverst i vinduet. Kan slås av under «Tilpass».
 - Kort flyttes og strekkes med musen. Oppsettet er et rutenett på 24 x 24 som følger vinduet.
+- Innholdet i hvert kort har egne oppsett for lave, vanlige og høye bokser. De står i `MainWindow.Cards.cs`.
 - Er PawnIO installert, ber Sysblikk om administrator ved oppstart. Kan slås av under «Tilpass».
 - Klokkefart og strømbruk for prosessoren krever det samme som temperaturen.
 - Sensorer leses med LibreHardwareMonitorLib. GUI er laget med Avalonia.

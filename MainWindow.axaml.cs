@@ -105,14 +105,14 @@ public partial class MainWindow : Window
     {
         if (apps is null) return;
         AppsGrid.Children.Clear();
-        for (int i = 0; i < apps.Count; i++)
+        foreach (var app in apps)
         {
-            var name = new TextBlock { Text = apps[i].Name, Classes = { "sub" } };
-            var cpu = new TextBlock { Text = $"{apps[i].Cpu:0} %", FontSize = 13, FontWeight = FontWeight.SemiBold, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
-            ToolTip.SetTip(name, $"{apps[i].Name}: {Gb(apps[i].Ram)} GB minne");
-            Grid.SetRow(name, i); Grid.SetRow(cpu, i); Grid.SetColumn(cpu, 1);
-            AppsGrid.Children.Add(name); AppsGrid.Children.Add(cpu);
+            var name = new TextBlock { Text = app.Name, Classes = { "sub" } };
+            ToolTip.SetTip(name, $"{app.Name}: {Gb(app.Ram)} GB minne");
+            AppsGrid.Children.Add(name);
+            AppsGrid.Children.Add(new TextBlock { Text = $"{app.Cpu:0} %", FontWeight = FontWeight.SemiBold });
         }
+        PlaceApps();
     }
 
     static IBrush? Brush(string key) =>
