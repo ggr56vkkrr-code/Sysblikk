@@ -107,7 +107,7 @@ footer .inn{display:flex;flex-wrap:wrap;gap:8px 28px}
   <ol>
     <li><h3>1. Last ned</h3><p>Trykk på knappen øverst. Du får filen {{FIL}}.</p></li>
     <li><h3>2. Åpne filen</h3><p>Windows kan vise «Windows beskyttet PC-en», fordi installeren ikke er signert. Velg «Mer informasjon» og så «Kjør likevel».</p></li>
-    <li><h3>3. Følg veiviseren</h3><p>Programmet installeres bare for deg, så du trenger ikke være administrator. Det ligger i Start-menyen etterpå.</p></li>
+    <li><h3>3. Følg veiviseren</h3><p>La PawnIO stå valgt hvis du vil se prosessortemperaturen. Den delen krever administrator, resten gjør ikke. Programmet ligger i Start-menyen etterpå.</p></li>
   </ol>
   <div class="merk"><h3>Vil du kontrollere filen først?</h3><p>Kjør <b>Get-FileHash {{FIL}}</b> i PowerShell. Svaret skal være:</p><code>{{SHA256}}</code></div>
 </div></section>
@@ -115,10 +115,10 @@ footer .inn{display:flex;flex-wrap:wrap;gap:8px 28px}
 <section class="felt del" id="svar"><div class="inn">
   <h2>Spørsmål og svar</h2>
   <div class="svar">
-    <div><h3>Hvorfor ser jeg ikke prosessortemperaturen?</h3><p>Windows gir ikke vanlige programmer tilgang til den. Installer driveren <a href="https://pawnio.eu">PawnIO</a>, så ber {{NAVN}} om administrator ved oppstart og viser temperatur, klokkefart og strømbruk. Resten virker uten.</p></div>
+    <div><h3>Hvorfor ser jeg ikke prosessortemperaturen?</h3><p>Den krever driveren <a href="https://pawnio.eu">PawnIO</a>, som følger med i installeren. Kjør installeren på nytt og velg PawnIO hvis du hoppet over den. {{NAVN}} ber da om administrator ved hver oppstart. Det kan slås av under «Tilpass», men da vises ikke temperaturen.</p></div>
     <div><h3>Sender programmet noe fra PC-en?</h3><p>Nei. Målingene vises bare i vinduet, og innstillingene lagres i en fil på din egen PC.</p></div>
     <div><h3>Hvordan oppdaterer jeg?</h3><p>Last ned den nyeste installeren herfra og kjør den. Innstillingene dine blir med videre.</p></div>
-    <div><h3>Hvordan fjerner jeg det?</h3><p>Finn {{NAVN}} under Apper i Windows-innstillingene og velg Avinstaller. Du kan velge om innstillingene også skal slettes.</p></div>
+    <div><h3>Hvordan fjerner jeg det?</h3><p>Finn {{NAVN}} under Apper i Windows-innstillingene og velg Avinstaller. Du kan velge om innstillingene også skal slettes. PawnIO blir igjen, siden andre programmer kan bruke den, og fjernes for seg samme sted.</p></div>
   </div>
 </div></section>
 </main>

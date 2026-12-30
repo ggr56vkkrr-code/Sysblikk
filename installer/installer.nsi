@@ -17,6 +17,7 @@ SetCompressor /SOLID lzma
 !insertmacro Require EXE
 !insertmacro Require ICON
 !insertmacro Require OUTFILE
+!insertmacro Require PAWNIO
 
 !include MUI2.nsh
 !include x64.nsh
@@ -75,13 +76,14 @@ FunctionEnd
 !insertmacro WaitUntilClosed ""
 !insertmacro WaitUntilClosed "un."
 
-Function .onInit
-  ${IfNot} ${RunningX64}
-    MessageBox MB_OK|MB_ICONSTOP "${NAME} krever 64-biters Windows." /SD IDOK
-    SetErrorLevel 3
-    Quit
-  ${EndIf}
-FunctionEnd
+; PawnIO er driveren som gir prosessortemperatur. Den kan være lagt inn av andre programmer, så vi rører
+; aldri en som finnes fra før, og avinstalleren vår lar den ligge.
+!macro IfPawnIO var
+  SetRegView 64
+  ClearErrors
+  ReadRegStr ${var} HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO" "InstallLocation"
+  SetRegView lastused
+!macroend
 
 Section "${NAME}" SecMain
   SectionIn RO
@@ -107,6 +109,40 @@ SectionEnd
 Section "Snarvei på skrivebordet" SecDesktop
   CreateShortcut "$DESKTOP\${NAME}.lnk" "$INSTDIR\${APP}.exe"
 SectionEnd
+
+Section "PawnIO: viser prosessortemperatur (krever administrator)" SecPawnIO
+  DetailPrint "Installerer driveren PawnIO"
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\PawnIO_setup.exe" "${PAWNIO}"
+  ExecShellWait "runas" "$PLUGINSDIR\PawnIO_setup.exe" "-install -silent"
+  !insertmacro IfPawnIO $0
+  ${If} $0 == ""
+    DetailPrint "PawnIO ble ikke installert"
+    MessageBox MB_OK|MB_ICONINFORMATION "PawnIO ble ikke installert. ${NAME} virker likevel, men uten prosessortemperatur.$\n$\nDu kan kjøre installeren på nytt senere for å legge til PawnIO." /SD IDOK
+  ${EndIf}
+SectionEnd
+
+Function .onInit
+  ${IfNot} ${RunningX64}
+    MessageBox MB_OK|MB_ICONSTOP "${NAME} krever 64-biters Windows." /SD IDOK
+    SetErrorLevel 3
+    Quit
+  ${EndIf}
+
+  !insertmacro IfPawnIO $0
+  ${If} $0 != ""
+    SectionSetFlags ${SecPawnIO} ${SF_RO}
+    SectionSetText ${SecPawnIO} "PawnIO er allerede installert"
+  ${ElseIf} ${Silent}
+    ; En stille oppdatering skal aldri vise spørsmål fra Windows. Bruk /S /PAWNIO for å ta med driveren.
+    ${GetParameters} $1
+    ClearErrors
+    ${GetOptions} $1 "/PAWNIO" $2
+    ${If} ${Errors}
+      SectionSetFlags ${SecPawnIO} 0
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
 
 Section "un.${NAME}" UnMain
   SectionIn RO
