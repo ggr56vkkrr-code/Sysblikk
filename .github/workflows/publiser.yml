@@ -1,6 +1,6 @@
 # Hver push bygger installeren og prøver den på Windows.
 # Kjøres den for hånd (Actions > Publiser > Run workflow) fra main, legges i tillegg versjonen fra
-# Puls.csproj ut som release, og nedlastingssiden oppdateres. Øk <Version> først når programmet er endret.
+# Puls.csproj ut som release, og nedlastingssiden i docs/ oppdateres. Øk <Version> først når programmet er endret.
 name: Publiser
 on:
   push:
@@ -43,10 +43,6 @@ jobs:
     permissions:
       contents: write
       pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.side.outputs.page_url }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -67,7 +63,11 @@ jobs:
             gh release create "v$v" dist/*-Setup.exe --target "$GITHUB_SHA" --title "$navn $v" --generate-notes
           fi
       - run: nettside/bygg.sh dist/*-Setup.exe "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-      - uses: actions/upload-pages-artifact@v5
-        with: { path: dist/nettside }
-      - id: side
-        uses: actions/deploy-pages@v5
+      - name: Oppdater siden i docs/
+        run: |
+          git add docs
+          if git diff --cached --quiet; then echo "Ingen endringer på siden"; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Oppdater nedlastingssiden'
+          git push origin HEAD:main
+          # Push fra en workflow starter ikke Pages av seg selv.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

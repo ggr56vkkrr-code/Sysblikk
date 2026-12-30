@@ -17,4 +17,4 @@ Enkel hardware-monitor for Windows: prosessor, skjermkort, minne, disk og nettve
 
 - `installer/bygg.sh` bygger programmet og `dist/Sysblikk-Setup.exe`. Navn og versjon hentes fra `Puls.csproj`.
 - Ny versjon: øk `<Version>` i `Puls.csproj`, legg endringen på `main`, og kjør Actions > Publiser > Run workflow.
-- Nedlastingssiden ligger i `nettside/`.
+- Nedlastingssiden redigeres i `nettside/`. `docs/` lages av `nettside/bygg.sh` og vises av GitHub Pages, så den skal ikke redigeres for hånd.
