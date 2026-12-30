@@ -19,6 +19,18 @@ static class Program
             RgbControl.WriteReport(args[i + 1], args.Contains("--hent-icue"));
             return;
         }
+        if (Array.IndexOf(args, RgbSetup.Argument) is >= 0 and var j && j + 2 < args.Length)
+        {
+            Environment.ExitCode = RgbSetup.RunElevated(args[j + 1], args[j + 2]);
+            return;
+        }
+        if (Array.IndexOf(args, RgbCleanup.Argument) is >= 0 and var k && k + 1 < args.Length)
+        {
+            // Avinstalleren kaller uten bruker. Da må vi spørre Windows om lov først.
+            Environment.ExitCode = k + 2 < args.Length ? RgbCleanup.RunElevated(args[k + 1], args[k + 2])
+                : (int)RgbCleanup.Run(args[k + 1] == "angre", default).GetAwaiter().GetResult();
+            return;
+        }
         if (!Demo && Settings.Load().AutoUpdate && Updater.InstallPending()) return;
         // --no-elevate settes på den nye prosessen, slik at den aldri kan starte seg selv om igjen i ring.
         if (OperatingSystem.IsWindows() && !Demo && !args.Contains(NoElevate)

@@ -21,7 +21,10 @@ public class Settings
     public bool AutoUpdate { get; set; } = true;
     /// <summary>La Sysblikk styre RGB-lysene. Av til brukeren velger en farge.</summary>
     public bool RgbOn { get; set; }
-    public string RgbColor { get; set; } = "#ffffff";
+    /// <summary>Felles farge. Tom til brukeren velger en: da er lys uten egen farge i fred.</summary>
+    public string? RgbColor { get; set; }
+    /// <summary>Egen farge per enhet eller del av en enhet. Nøklene kommer fra RgbControl.</summary>
+    public Dictionary<string, string> RgbParts { get; set; } = [];
     public bool Details { get; set; } = true;
     public bool Graphs { get; set; } = true;
     public bool Uptime { get; set; } = true;
@@ -59,7 +62,9 @@ public class Settings
         }
         if (!Themes.All.ContainsKey(Theme ?? "")) Theme = "system";
         if (!Themes.Accents.ContainsKey(Accent ?? "")) Accent = "blue";
-        if (!Avalonia.Media.Color.TryParse(RgbColor, out _)) RgbColor = "#ffffff";
+        // 1.6.0 lagret hvitt som standard, også når ingen hadde valgt det.
+        if (!Avalonia.Media.Color.TryParse(RgbColor, out _) || (!RgbOn && RgbColor == "#ffffff")) RgbColor = null;
+        RgbParts = (RgbParts ?? []).Where(p => Avalonia.Media.Color.TryParse(p.Value, out _)).ToDictionary();
         Radius = Math.Clamp(Radius, 0, 28);
         Scale = Math.Clamp(Scale, 0.8, 1.4);
         CardScale = (CardScale ?? []).Where(c => Cards.Contains(c.Key)).ToDictionary(c => c.Key, c => Math.Clamp(c.Value, MinCardScale, MaxCardScale));

@@ -204,12 +204,25 @@ FunctionEnd
 Section "un.${NAME}" UnMain
   SectionIn RO
   Call un.WaitUntilClosed
+  ; Har brukeren latt Sysblikk slå av lysstyring i andre programmer (se RgbCleanup.cs), slås den på igjen først.
+  SetRegView 64
+  EnumRegValue $0 HKLM "SOFTWARE\Sysblikk\Lys" 0
+  SetRegView lastused
+  ${If} $0 != ""
+    ExecWait '"$INSTDIR\${APP}.exe" --rgb-rydd angre' ; spør selv Windows om lov
+  ${EndIf}
   Delete "$INSTDIR\${APP}.exe"
   Delete "$INSTDIR\Avinstaller.exe"
   RMDir "$INSTDIR" ; bare hvis mappen er tom, så egne filer aldri slettes
   RMDir /r "$LOCALAPPDATA\${SETTINGS}\oppdatering" ; nedlastede oppdateringer
+  Delete "$LOCALAPPDATA\${SETTINGS}\openrgb-corsair-av.json"
   RMDir /r "$LOCALAPPDATA\${SETTINGS}\icue" ; filen brukeren hentet fra Corsair
   RMDir "$LOCALAPPDATA\${SETTINGS}"
+  ; Oppgaven som starter OpenRGB for Sysblikk (se RgbSetup.cs). Selve OpenRGB blir igjen, andre programmer kan bruke det.
+  ${DisableX64FSRedirection}
+  nsExec::Exec '"$SYSDIR\schtasks.exe" /Delete /TN "Sysblikk OpenRGB" /F'
+  Pop $0
+  ${EnableX64FSRedirection}
   Delete "$SMPROGRAMS\${NAME}.lnk"
   Delete "$DESKTOP\${NAME}.lnk"
   DeleteRegKey HKCU "${UNINST}"

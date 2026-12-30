@@ -5,14 +5,14 @@ namespace Puls;
 
 /// <summary>Det som finnes av RGB-programmer og utstyr på akkurat denne PC-en. Leser bare fra Windows, og snakker ikke med utstyret.</summary>
 public record RgbPc(bool IcueRunning, bool IcueInstalled, bool OpenRgbRunning, bool OpenRgbInstalled, string? OpenRgbExe,
-    bool SignalRgbRunning, IReadOnlyList<string> OthersRunning, IReadOnlyList<string> Hardware, bool HasCorsair);
+    bool OpenRgbAutostart, bool OpenRgbOwnAutostart, string? IcueExe, RgbCleanup.Found Cleanup, bool? OpenRgbElevated, bool HasDriver, bool SignalRgbRunning, IReadOnlyList<string> OthersRunning, IReadOnlyList<string> Hardware, bool HasCorsair);
 
 public static partial class RgbScan
 {
     /// <summary>Andre programmer som kan sette farge på det samme utstyret. Navnet er starten på navnet til prosessen.</summary>
     static readonly (string Process, string Name)[] Others =
     [
-        ("SignalRgbService", "Bakgrunnstjenesten til SignalRGB"), ("ArmouryCrate", "Armoury Crate"), ("LightingService", "ASUS Aura"), ("Razer Synapse", "Razer Synapse"), ("RazerAppEngine", "Razer Synapse"),
+        ("Razer Synapse", "Razer Synapse"), ("RazerAppEngine", "Razer Synapse"),
         ("lghub", "Logitech G HUB"), ("MSI Center", "MSI Center"), ("MysticLight", "MSI Mystic Light"), ("RGBFusion", "Gigabyte RGB Fusion"),
         ("NZXT CAM", "NZXT CAM"), ("SteelSeriesGG", "SteelSeries GG"), ("L-Connect", "Lian Li L-Connect"),
     ];
@@ -38,16 +38,32 @@ public static partial class RgbScan
             using (p)
                 try { running.Add(p.ProcessName); } catch (InvalidOperationException) { } // avsluttet i mellomtiden
 
-        string openRgb = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "OpenRGB", "OpenRGB.exe");
+        string openRgb = RgbSetup.OpenRgbExe;
         var installed = InstalledPrograms();
         bool Has(string name) => installed.Any(i => i.Contains(name, StringComparison.OrdinalIgnoreCase));
         var usb = UsbMakers();
         return new(
             running.Contains("iCUE"), running.Contains("iCUE") || Has("iCUE"),
             running.Contains("OpenRGB"), running.Contains("OpenRGB") || File.Exists(openRgb) || Has("OpenRGB"), File.Exists(openRgb) ? openRgb : null,
+            RgbSetup.Autostart, RgbSetup.OwnAutostart, IcueExe(),
+            RgbCleanup.Look(), RgbCleanup.IsElevated("OpenRGB"), RgbSetup.HasDriver(),
             running.Contains("SignalRgb"),
             Others.Where(o => running.Any(r => r.StartsWith(o.Process, StringComparison.OrdinalIgnoreCase))).Select(o => o.Name).Distinct().ToList(),
             [.. Board(), .. GraphicsCard(), .. usb.Select(m => $"USB-utstyr fra {m}")], usb.Contains("Corsair"));
+    }
+
+    public static bool IsInstalled(string name) => InstalledPrograms().Any(i => i.Contains(name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Mappen har versjonen i navnet, for eksempel «Corsair iCUE5 Software».</summary>
+    static string? IcueExe()
+    {
+        var root = new DirectoryInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Corsair"));
+        try
+        {
+            return root.Exists ? root.GetDirectories("*iCUE*").OrderByDescending(d => d.Name)
+                .SelectMany(d => new[] { "iCUE Launcher.exe", "iCUE.exe" }.Select(f => Path.Combine(d.FullName, f))).FirstOrDefault(File.Exists) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
     static List<string> InstalledPrograms()
