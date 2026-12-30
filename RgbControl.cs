@@ -252,7 +252,7 @@ public sealed class RgbControl(Action<RgbState> show)
                     true, RgbAction.SetUp, both ? "Sett opp lysene" : "Installer OpenRGB"),
             });
         else if (open.Count == 0)
-            notes.Add(new("OpenRGB svarer, men har ikke funnet noe ennå. Hovedkort og minne krever at OpenRGB kjører som administrator."));
+            notes.Add(new("OpenRGB svarer, men har ikke funnet noe ennå." + (pc.OpenRgbElevated == true ? "" : " Hovedkort og minne krever at OpenRGB kjører som administrator.")));
         else if (info is null && pc.IcueRunning && open.Any(IsCorsair))
             notes.Add(new("OpenRGB leter også etter Corsair-utstyr. Slå av Corsair under «Supported Devices» i innstillingene i OpenRGB, så er det bare iCUE som snakker med det."));
 

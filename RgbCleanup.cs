@@ -140,7 +140,13 @@ public static partial class RgbCleanup
                 {
                     // Uten administrator får vi ikke lese den som har det. Det er også et svar.
                     if (!OpenProcessToken(handle, 8, out var token)) return Marshal.GetLastPInvokeError() == 5 ? true : null;
-                    try { return GetTokenInformation(token, 20, out int elevated, 4, out _) ? elevated != 0 : null; }
+                    try
+                    {
+                        // TokenIntegrityLevel: peker til en SID, der det siste tallet er nivået. Administrator er høyt (0x3000) eller mer.
+                        var data = new byte[128];
+                        if (!GetTokenInformation(token, 25, data, data.Length, out int size)) return null;
+                        return BitConverter.ToInt32(data, size - 4) >= 0x3000;
+                    }
                     finally { CloseHandle(token); }
                 }
                 finally { CloseHandle(handle); }
@@ -158,5 +164,5 @@ public static partial class RgbCleanup
     private static partial bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
     [LibraryImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetTokenInformation(IntPtr token, int kind, out int value, int size, out int needed);
+    private static partial bool GetTokenInformation(IntPtr token, int kind, [Out] byte[] value, int size, out int needed);
 }
