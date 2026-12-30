@@ -31,5 +31,7 @@ jobs:
             Get-Process *Setup* | Stop-Process -Force
           }
           Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO -ErrorAction Ignore | Format-List DisplayVersion
-      - uses: actions/upload-artifact@v7
-        with: { name: bilder, path: '*.png' }
+      - shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($f in Get-Item *.png) { $m=[Drawing.Image]::FromFile($f); $w=[Math]::Min(640,$m.Width); $h=[Math]::Min(500,$m.Height); $c=New-Object Drawing.Bitmap $w,$h; [Drawing.Graphics]::FromImage($c).DrawImage($m,(New-Object Drawing.Rectangle 0,0,$w,$h),(New-Object Drawing.Rectangle ([int](($m.Width-$w)/2)),([int](($m.Height-$h)/2)),$w,$h),'Pixel'); $s=New-Object IO.MemoryStream; $c.Save($s,[Drawing.Imaging.ImageFormat]::Png); $t=[Convert]::ToBase64String($s.ToArray()); for($i=0;$i -lt $t.Length;$i+=4000){ "IMG $($f.BaseName) " + $t.Substring($i,[Math]::Min(4000,$t.Length-$i)) } }
