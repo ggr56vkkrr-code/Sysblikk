@@ -7,7 +7,7 @@ namespace Puls;
 /// <summary>Viser kortene i rutenettet og lar brukeren dra dem rundt eller strekke kantene.</summary>
 public class Dashboard : Panel
 {
-    const double Gap = 12, Grip = 8, Threshold = 6;
+    const double Grip = 8, Threshold = 6;
     static readonly Cursor Default = new(StandardCursorType.Arrow), Moving = new(StandardCursorType.SizeAll),
         Horizontal = new(StandardCursorType.SizeWestEast), Vertical = new(StandardCursorType.SizeNorthSouth),
         Falling = new(StandardCursorType.TopLeftCorner), Rising = new(StandardCursorType.TopRightCorner);
@@ -21,6 +21,9 @@ public class Dashboard : Panel
         public Point Now = From;
     }
 
+    double _gap = 12;
+    /// <summary>Avstanden mellom kortene.</summary>
+    public double Gap { get => _gap; set { if (_gap != value) { _gap = value; InvalidateMeasure(); } } }
     public IBrush? Outline { get; set; }
     public bool Locked { get; set; }
     public event Action<Dictionary<string, Cell>>? Changed;
@@ -63,9 +66,29 @@ public class Dashboard : Panel
     protected override Size MeasureOverride(Size available)
     {
         var s = new Size(double.IsFinite(available.Width) ? available.Width : 800, double.IsFinite(available.Height) ? available.Height : 480);
+        ShareTextScale(s);
         foreach (var c in Children)
             if (CellOf(c) is { } cell) c.Measure(SizeFor(c, cell, s));
         return s;
+    }
+
+    /// <summary>
+    /// Kortene deler tekststørrelse, så like ting er like store på tvers av dem. Den følger det trangeste kortet,
+    /// men et enkelt lite kort får ikke trekke ned resten: det blir heller mindre enn de andre.
+    /// </summary>
+    void ShareTextScale(Size s)
+    {
+        var cards = Children.OfType<Border>().Where(b => b.Child is FitBox && CellOf(b) is not null)
+            .Select(b => (Border: b, Fit: (FitBox)b.Child!, Size: SizeFor(b, CellOf(b)!.Value, s).Deflate(b.Padding))).ToList();
+        if (cards.Count == 0) return;
+        var wanted = cards.Select(c => c.Fit.WantedScale(c.Size)).Order().ToList();
+        double shared = Math.Max(wanted[0], 0.7 * wanted[wanted.Count / 2]);
+        foreach (var c in cards)
+        {
+            if (c.Fit.MaxScale == shared) continue;
+            c.Fit.MaxScale = shared;
+            c.Border.InvalidateMeasure();
+        }
     }
 
     protected override Size ArrangeOverride(Size s)
@@ -199,15 +222,25 @@ public class FitBox : Decorator
 
     static FitBox() => AffectsMeasure<FitBox>(TextScaleProperty);
 
-    double ScaleFor(Size s)
+    double _maxScale = double.PositiveInfinity;
+    /// <summary>Den felles skalaen som <see cref="Dashboard"/> setter.</summary>
+    public double MaxScale { get => _maxScale; set { _maxScale = value; InvalidateMeasure(); } }
+    /// <summary>Skalaen innholdet tegnes med nå.</summary>
+    public double Zoom { get; private set; } = 1;
+
+    CardShape? Best(Size s) => _shapes.MaxBy(x => x.Fit(s));
+    /// <summary>Skalaen kortet ville valgt alene.</summary>
+    public double WantedScale(Size s)
     {
-        double fit = _current?.Fit(s) ?? 1;
+        double fit = Best(s)?.Fit(s) ?? 1;
         return Math.Clamp(Math.Min(fit, TextScale * Math.Max(1, fit * Fill)), 0.1, 8);
     }
 
+    double ScaleFor(Size s) => Math.Min(WantedScale(s), MaxScale);
+
     protected override Size MeasureOverride(Size s)
     {
-        if (_shapes.MaxBy(x => x.Fit(s)) is { } best && best != _current)
+        if (Best(s) is { } best && best != _current)
         {
             _current = best;
             best.Place();
@@ -219,10 +252,45 @@ public class FitBox : Decorator
     protected override Size ArrangeOverride(Size s)
     {
         if (Child is not { } c) return s;
-        double k = ScaleFor(s);
+        double k = Zoom = ScaleFor(s);
         c.RenderTransformOrigin = RelativePoint.TopLeft;
         c.RenderTransform = new ScaleTransform(k, k);
         c.Arrange(new Rect(s / k));
+        return s;
+    }
+}
+
+/// <summary>Lar et tall vokse til å fylle plassen det får, uten at resten av kortet blir større.</summary>
+public class GrowBox : Decorator
+{
+    /// <summary>Plassen det bredeste tallet trenger, målt i skriftstørrelser. Uten den ville tallet hoppet i størrelse når det endrer seg.</summary>
+    public double Ems { get; set; } = 2.8;
+    /// <summary>Hvor mye tallet får vokse.</summary>
+    public double Max { get; set; } = 3;
+    /// <summary>Det samme i en rad som får høyden fra tallet, der bare bredden setter grensen.</summary>
+    const double MaxInAutoRow = 1.3;
+    public bool AlignRight { get; set; }
+    public bool GrowInAutoRow { get; set; }
+
+    double Needed(Control c) => Math.Max(c.DesiredSize.Width, Ems * ((TextBlock)c).FontSize);
+
+    protected override Size MeasureOverride(Size s)
+    {
+        if (Child is not { } c) return default;
+        c.Measure(Size.Infinity);
+        double k = double.IsInfinity(s.Height) && double.IsFinite(s.Width) && GrowInAutoRow ? Math.Clamp(s.Width / Needed(c), 1, MaxInAutoRow) : 1;
+        return new Size(Math.Min(c.DesiredSize.Width, s.Width), Math.Min(c.DesiredSize.Height * k, s.Height));
+    }
+
+    protected override Size ArrangeOverride(Size s)
+    {
+        if (Child is not TextBlock c) return s;
+        var d = c.DesiredSize;
+        // I en høy rad får tallet litt luft over og under.
+        double high = s.Height / Math.Max(1, d.Height), k = Math.Clamp(Math.Min(s.Width / Needed(c), GrowInAutoRow ? high : high * 0.85), 1, Max);
+        c.RenderTransformOrigin = RelativePoint.TopLeft;
+        c.RenderTransform = new ScaleTransform(k, k);
+        c.Arrange(new Rect(new Point(AlignRight ? s.Width - d.Width * k : 0, (s.Height - d.Height * k) / 2), d));
         return s;
     }
 }
